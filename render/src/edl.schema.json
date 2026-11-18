@@ -1,0 +1,722 @@
+{
+ "$defs": {
+  "ArrayOp": {
+   "properties": {
+    "op": {
+     "enum": [
+      "compare",
+      "swap",
+      "mark",
+      "pointer",
+      "split"
+     ],
+     "title": "Op",
+     "type": "string"
+    },
+    "i": {
+     "title": "I",
+     "type": "integer"
+    },
+    "j": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "J"
+    },
+    "label": {
+     "default": "",
+     "title": "Label",
+     "type": "string"
+    },
+    "at": {
+     "title": "At",
+     "type": "number"
+    }
+   },
+   "required": [
+    "op",
+    "i",
+    "at"
+   ],
+   "title": "ArrayOp",
+   "type": "object"
+  },
+  "ArraySpec": {
+   "description": "Array for sorting / searching walkthroughs. Indices refer to positions at the time of the op.",
+   "properties": {
+    "template": {
+     "const": "array",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "values": {
+     "items": {
+      "type": "integer"
+     },
+     "title": "Values",
+     "type": "array"
+    },
+    "style": {
+     "default": "boxes",
+     "enum": [
+      "bars",
+      "boxes"
+     ],
+     "title": "Style",
+     "type": "string"
+    },
+    "ops": {
+     "items": {
+      "$ref": "#/$defs/ArrayOp"
+     },
+     "title": "Ops",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "values",
+    "ops"
+   ],
+   "title": "ArraySpec",
+   "type": "object"
+  },
+  "BRoll": {
+   "properties": {
+    "asset": {
+     "description": "Path relative to library/, e.g. broll/laptop-typing.mp4",
+     "title": "Asset",
+     "type": "string"
+    },
+    "start": {
+     "title": "Start",
+     "type": "number"
+    },
+    "end": {
+     "title": "End",
+     "type": "number"
+    },
+    "mode": {
+     "default": "full",
+     "enum": [
+      "full",
+      "split"
+     ],
+     "title": "Mode",
+     "type": "string"
+    }
+   },
+   "required": [
+    "asset",
+    "start",
+    "end"
+   ],
+   "title": "BRoll",
+   "type": "object"
+  },
+  "BstOp": {
+   "properties": {
+    "op": {
+     "enum": [
+      "insert",
+      "search",
+      "highlight",
+      "remove"
+     ],
+     "title": "Op",
+     "type": "string"
+    },
+    "value": {
+     "title": "Value",
+     "type": "integer"
+    },
+    "at": {
+     "title": "At",
+     "type": "number"
+    }
+   },
+   "required": [
+    "op",
+    "value",
+    "at"
+   ],
+   "title": "BstOp",
+   "type": "object"
+  },
+  "BstSpec": {
+   "description": "Binary search tree built and queried step by step.",
+   "properties": {
+    "template": {
+     "const": "bst",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "ops": {
+     "items": {
+      "$ref": "#/$defs/BstOp"
+     },
+     "title": "Ops",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "ops"
+   ],
+   "title": "BstSpec",
+   "type": "object"
+  },
+  "CodeOp": {
+   "properties": {
+    "op": {
+     "enum": [
+      "type",
+      "highlight"
+     ],
+     "title": "Op",
+     "type": "string"
+    },
+    "lines": {
+     "items": {
+      "type": "integer"
+     },
+     "title": "Lines",
+     "type": "array"
+    },
+    "at": {
+     "title": "At",
+     "type": "number"
+    }
+   },
+   "required": [
+    "op",
+    "lines",
+    "at"
+   ],
+   "title": "CodeOp",
+   "type": "object"
+  },
+  "CodeSpec": {
+   "properties": {
+    "template": {
+     "const": "code",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "language": {
+     "default": "python",
+     "title": "Language",
+     "type": "string"
+    },
+    "code": {
+     "title": "Code",
+     "type": "string"
+    },
+    "ops": {
+     "items": {
+      "$ref": "#/$defs/CodeOp"
+     },
+     "title": "Ops",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "code",
+    "ops"
+   ],
+   "title": "CodeSpec",
+   "type": "object"
+  },
+  "CustomSpec": {
+   "description": "One-off component written by the graphics agent (render/src/generated/).",
+   "properties": {
+    "template": {
+     "const": "custom",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "component": {
+     "title": "Component",
+     "type": "string"
+    },
+    "beats": {
+     "default": [],
+     "items": {
+      "type": "number"
+     },
+     "title": "Beats",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "component"
+   ],
+   "title": "CustomSpec",
+   "type": "object"
+  },
+  "FlowEdge": {
+   "properties": {
+    "source": {
+     "title": "Source",
+     "type": "string"
+    },
+    "target": {
+     "title": "Target",
+     "type": "string"
+    },
+    "label": {
+     "default": "",
+     "title": "Label",
+     "type": "string"
+    }
+   },
+   "required": [
+    "source",
+    "target"
+   ],
+   "title": "FlowEdge",
+   "type": "object"
+  },
+  "FlowNode": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "kind": {
+     "default": "plain",
+     "enum": [
+      "client",
+      "server",
+      "db",
+      "queue",
+      "plain"
+     ],
+     "title": "Kind",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "label"
+   ],
+   "title": "FlowNode",
+   "type": "object"
+  },
+  "FlowOp": {
+   "properties": {
+    "op": {
+     "enum": [
+      "reveal",
+      "pulse",
+      "traverse"
+     ],
+     "title": "Op",
+     "type": "string"
+    },
+    "ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Ids",
+     "type": "array"
+    },
+    "at": {
+     "title": "At",
+     "type": "number"
+    }
+   },
+   "required": [
+    "op",
+    "ids",
+    "at"
+   ],
+   "title": "FlowOp",
+   "type": "object"
+  },
+  "FlowSpec": {
+   "description": "Nodes and edges: architecture diagrams, request flows, BFS/DFS.",
+   "properties": {
+    "template": {
+     "const": "flow",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "nodes": {
+     "items": {
+      "$ref": "#/$defs/FlowNode"
+     },
+     "title": "Nodes",
+     "type": "array"
+    },
+    "edges": {
+     "items": {
+      "$ref": "#/$defs/FlowEdge"
+     },
+     "title": "Edges",
+     "type": "array"
+    },
+    "ops": {
+     "items": {
+      "$ref": "#/$defs/FlowOp"
+     },
+     "title": "Ops",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "nodes",
+    "edges",
+    "ops"
+   ],
+   "title": "FlowSpec",
+   "type": "object"
+  },
+  "Graphic": {
+   "description": "Explainer graphic in a top-half card, speaker visible below.",
+   "properties": {
+    "start": {
+     "title": "Start",
+     "type": "number"
+    },
+    "end": {
+     "title": "End",
+     "type": "number"
+    },
+    "spec": {
+     "discriminator": {
+      "mapping": {
+       "array": "#/$defs/ArraySpec",
+       "bst": "#/$defs/BstSpec",
+       "code": "#/$defs/CodeSpec",
+       "custom": "#/$defs/CustomSpec",
+       "flow": "#/$defs/FlowSpec"
+      },
+      "propertyName": "template"
+     },
+     "oneOf": [
+      {
+       "$ref": "#/$defs/BstSpec"
+      },
+      {
+       "$ref": "#/$defs/ArraySpec"
+      },
+      {
+       "$ref": "#/$defs/CodeSpec"
+      },
+      {
+       "$ref": "#/$defs/FlowSpec"
+      },
+      {
+       "$ref": "#/$defs/CustomSpec"
+      }
+     ],
+     "title": "Spec"
+    }
+   },
+   "required": [
+    "start",
+    "end",
+    "spec"
+   ],
+   "title": "Graphic",
+   "type": "object"
+  },
+  "Music": {
+   "properties": {
+    "asset": {
+     "title": "Asset",
+     "type": "string"
+    },
+    "volume": {
+     "default": 0.12,
+     "maximum": 1,
+     "minimum": 0,
+     "title": "Volume",
+     "type": "number"
+    }
+   },
+   "required": [
+    "asset"
+   ],
+   "title": "Music",
+   "type": "object"
+  },
+  "PopUp": {
+   "description": "Text/emoji card, or an overlays/ image or short video clip, that pops in over the speaker.",
+   "properties": {
+    "kind": {
+     "default": "text",
+     "enum": [
+      "text",
+      "emoji",
+      "image",
+      "video"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "content": {
+     "description": "Text, emoji, or library-relative overlay path for image/video",
+     "title": "Content",
+     "type": "string"
+    },
+    "start": {
+     "title": "Start",
+     "type": "number"
+    },
+    "end": {
+     "title": "End",
+     "type": "number"
+    },
+    "position": {
+     "default": "top",
+     "enum": [
+      "top",
+      "center",
+      "bottom"
+     ],
+     "title": "Position",
+     "type": "string"
+    }
+   },
+   "required": [
+    "content",
+    "start",
+    "end"
+   ],
+   "title": "PopUp",
+   "type": "object"
+  },
+  "Segment": {
+   "description": "A kept range of the source video, laid end-to-end on the output timeline.",
+   "properties": {
+    "src_start": {
+     "title": "Src Start",
+     "type": "number"
+    },
+    "src_end": {
+     "title": "Src End",
+     "type": "number"
+    },
+    "zoom": {
+     "default": 1.0,
+     "description": "Punch-in scale for this segment",
+     "maximum": 1.5,
+     "minimum": 1.0,
+     "title": "Zoom",
+     "type": "number"
+    }
+   },
+   "required": [
+    "src_start",
+    "src_end"
+   ],
+   "title": "Segment",
+   "type": "object"
+  },
+  "SoundEffect": {
+   "properties": {
+    "asset": {
+     "title": "Asset",
+     "type": "string"
+    },
+    "start": {
+     "title": "Start",
+     "type": "number"
+    },
+    "volume": {
+     "default": 0.6,
+     "maximum": 1,
+     "minimum": 0,
+     "title": "Volume",
+     "type": "number"
+    }
+   },
+   "required": [
+    "asset",
+    "start"
+   ],
+   "title": "SoundEffect",
+   "type": "object"
+  },
+  "Word": {
+   "properties": {
+    "text": {
+     "title": "Text",
+     "type": "string"
+    },
+    "start": {
+     "title": "Start",
+     "type": "number"
+    },
+    "end": {
+     "title": "End",
+     "type": "number"
+    },
+    "emphasis": {
+     "default": false,
+     "title": "Emphasis",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "text",
+    "start",
+    "end"
+   ],
+   "title": "Word",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "schema_version": {
+   "default": 1,
+   "title": "Schema Version",
+   "type": "integer"
+  },
+  "video_id": {
+   "title": "Video Id",
+   "type": "string"
+  },
+  "source": {
+   "description": "Source video path, relative to render/public/",
+   "title": "Source",
+   "type": "string"
+  },
+  "format": {
+   "title": "Format",
+   "type": "string"
+  },
+  "fps": {
+   "title": "Fps",
+   "type": "integer"
+  },
+  "width": {
+   "title": "Width",
+   "type": "integer"
+  },
+  "height": {
+   "title": "Height",
+   "type": "integer"
+  },
+  "duration": {
+   "title": "Duration",
+   "type": "number"
+  },
+  "hook": {
+   "default": "",
+   "description": "Title text shown during the first seconds",
+   "title": "Hook",
+   "type": "string"
+  },
+  "segments": {
+   "items": {
+    "$ref": "#/$defs/Segment"
+   },
+   "title": "Segments",
+   "type": "array"
+  },
+  "words": {
+   "items": {
+    "$ref": "#/$defs/Word"
+   },
+   "title": "Words",
+   "type": "array"
+  },
+  "broll": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/BRoll"
+   },
+   "title": "Broll",
+   "type": "array"
+  },
+  "popups": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/PopUp"
+   },
+   "title": "Popups",
+   "type": "array"
+  },
+  "sfx": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/SoundEffect"
+   },
+   "title": "Sfx",
+   "type": "array"
+  },
+  "graphics": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Graphic"
+   },
+   "title": "Graphics",
+   "type": "array"
+  },
+  "music": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Music"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  }
+ },
+ "required": [
+  "video_id",
+  "source",
+  "format",
+  "fps",
+  "width",
+  "height",
+  "duration",
+  "segments",
+  "words"
+ ],
+ "title": "EDL",
+ "type": "object"
+}

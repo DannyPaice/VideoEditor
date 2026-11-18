@@ -1,0 +1,249 @@
+"""Turn a cut transcript + asset library (+ optional brief) into an EDL.
+
+Claude decides *what* goes *where* by referencing word indices; this module converts those
+indices to exact output-timeline seconds and enforces library/format constraints. If Claude is
+unavailable, `rule_decisions` produces a simpler keyword-matched plan.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+
+from . import briefs, claude, config, library
+from .edl import EDL, BRoll, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, Segment, SoundEffect, Word
+
+
+class BRollPick(BaseModel):
+    asset: str
+    from_word: int
+    to_word: int
+    mode: Literal["full", "split"]
+
+
+class PopUpPick(BaseModel):
+    kind: Literal["text", "emoji", "image", "video"]
+    content: str
+    from_word: int
+    to_word: int
+    position: Literal["top", "center", "bottom"]
+
+
+class SfxPick(BaseModel):
+    asset: str
+    at_word: int
+
+
+class GraphicOpPick(BaseModel):
+    """One animation step, fired on the word that says it. Fill only the fields the template uses."""
+
+    op: str
+    at_word: int
+    value: int | None = Field(description="bst: the value inserted/searched/highlighted/removed")
+    i: int | None = Field(description="array: position")
+    j: int | None = Field(description="array: second position (compare/swap) or range end (mark)")
+    label: str = Field(description="array pointer name, e.g. lo/mid/hi; else empty")
+    lines: list[int] = Field(description="code: 1-based line numbers; else empty")
+    ids: list[str] = Field(description="flow: node ids (path order for traverse); else empty")
+
+
+class GraphicPick(BaseModel):
+    template: Literal["bst", "array", "code", "flow", "custom"]
+    title: str = Field(description="2-4 word card title")
+    from_word: int
+    to_word: int
+    values: list[int] = Field(description="array: initial values; else empty")
+    style: Literal["bars", "boxes"] = Field(description="array: bars for sorting, boxes for searching")
+    language: str = Field(description="code: prism language id; else empty")
+    code: str = Field(description="code: the snippet, max ~10 short lines; else empty")
+    nodes: list[FlowNode] = Field(description="flow: nodes; else empty")
+    edges: list[FlowEdge] = Field(description="flow: edges; else empty")
+    ops: list[GraphicOpPick]
+    description: str = Field(description="custom only: precisely what to draw and how it animates per beat")
+
+
+class Decisions(BaseModel):
+    hook: str = Field(description="On-screen title for the first ~3s, max 8 words")
+    emphasis: list[int] = Field(description="Indices of words to highlight in captions")
+    graphics: list[GraphicPick]
+    broll: list[BRollPick]
+    popups: list[PopUpPick]
+    sfx: list[SfxPick]
+    music: str = Field(description="music/ asset path, or empty string for none")
+
+
+SYSTEM = """You are the editor for a tech/coding short-form channel. You receive a word-indexed transcript of a \
+talking-head reel (already trimmed of silences) and an asset library. Decide the edit by referencing word indices.
+
+Editing rules:
+- Keep the speaker's face visible for the first 3 seconds and the final CTA; b-roll goes on concrete nouns/actions.
+- Each b-roll spans 1.5-4s of speech. Use "split" when the speaker is demonstrating or reacting, "full" otherwise. \
+Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s to be read.
+- Pop-ups reinforce a key number, term or punchline in 1-4 words; emoji pop-ups sparingly. image/video pop-ups \
+use overlays/ assets (logos, screenshots, short reaction or demo clips) as `content`. Never two overlays at once.
+- Emphasise ~1 word per sentence: numbers, the key term, or the payoff word.
+- SFX (whoosh/pop/click etc.) only on b-roll or pop-up entrances, and only if a suitable sfx asset exists.
+- Only use asset paths that appear in the library list verbatim. Fewer, well-placed edits beat many.
+
+Explainer graphics (animated diagram in a top-half card; the speaker stays visible below). Use one only while \
+the speaker is explaining a concept that a diagram makes clearer, spanning that whole explanation (typically 4-12s). \
+Every op's at_word is the word where the speaker says that step ("insert EIGHT", "then we SWAP them"):
+- bst: ops insert/search/highlight/remove with `value`. Build the tree with inserts first, then search.
+- array: `values` + `style`; ops compare(i,j) / swap(i,j) / mark(i[,j] range, e.g. sorted) / pointer(i,label; \
+i=-1 removes) / split(i: gap after i). Positions refer to the array as it is at that moment.
+- code: `language`, `code` (short, readable at phone size); ops type(lines) to reveal, highlight(lines).
+- flow: `nodes` (id,label,kind client|server|db|queue|plain; first node is the entry point), `edges` (source,target,label); \
+ops reveal(ids) / pulse(ids) / traverse(ids = path in order).
+- custom: only if none of the above can show it; give a precise `description`, and ops with op="beat" marking \
+the words where the animation should advance. Custom graphics are expensive; prefer a template.
+Graphics take priority over b-roll and pop-ups; nothing else may overlap them. Never start a graphic in \
+the first 3 seconds (the hook title is on screen)."""
+
+
+def _word_line(words: list[Word]) -> str:
+    return " ".join(f"[{i}]{w.text}" for i, w in enumerate(words))
+
+
+def claude_decisions(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None,
+                     notes: str | None) -> Decisions:
+    cfg = config.load()
+    prompt = f"""Transcript ({len(words)} words, {words[-1].end:.1f}s):
+{_word_line(words)}
+
+Library:
+{library.compact_for_prompt(assets)}
+
+Limits: at most {cfg['claude']['max_graphics']} graphics, {cfg['claude']['max_broll']} b-roll and {cfg['claude']['max_popups']} pop-ups.
+Channel tone: {cfg['channel']['tone']}"""
+    if brief:
+        prompt += f"\n\nCreator's brief (guidance only; the transcript is what was actually said):\n{brief.as_prompt()}"
+    if notes:
+        prompt += f"\n\nRevision notes from the creator (follow these): {notes}"
+    return claude.ask(prompt, Decisions, system=SYSTEM, effort="high")
+
+
+def rule_decisions(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None) -> Decisions:
+    """No-API fallback: b-roll where a spoken word matches an asset tag, numbers become pop-ups."""
+    broll_assets = [a for a in assets if a.kind == "broll"]
+    whoosh = next((a.path for a in assets if a.kind == "sfx" and {"whoosh", "swoosh", "transition"} & set(a.tags)), None)
+    picks, popups, sfx, emphasis = [], [], [], []
+    opening = 3.0  # face and hook title own the first seconds
+    last_end = -1e9
+    for i, w in enumerate(words):
+        token = re.sub(r"[^a-z0-9]", "", w.text.lower())
+        if token.isdigit() or len(token) >= 9:
+            emphasis.append(i)
+        if token.isdigit() and len(popups) < config.load()["claude"]["max_popups"] and w.start >= opening:
+            popups.append(PopUpPick(kind="text", content=token, from_word=i, to_word=min(i + 3, len(words) - 1),
+                                    position="top"))
+        if w.start < opening or w.start < last_end + 2 or len(picks) >= config.load()["claude"]["max_broll"]:
+            continue
+        match = next((a for a in broll_assets if token and token in a.tags), None)
+        if match:
+            j = i
+            while j + 1 < len(words) and words[j + 1].end - w.start < 2.5:
+                j += 1
+            picks.append(BRollPick(asset=match.path, from_word=i, to_word=j, mode="full"))
+            if whoosh:
+                sfx.append(SfxPick(asset=whoosh, at_word=i))
+            last_end = words[j].end
+    hook = brief.hook if brief and brief.hook else " ".join(w.text for w in words[:8])
+    return Decisions(hook=hook, emphasis=emphasis, graphics=[], broll=picks, popups=popups, sfx=sfx, music="")
+
+
+def _span(words: list[Word], a: int, b: int) -> tuple[float, float] | None:
+    if not (0 <= a < len(words) and 0 <= b < len(words)):
+        return None
+    a, b = min(a, b), max(a, b)
+    return words[a].start, max(words[b].end, words[a].start + 0.8)
+
+
+_SPEC = TypeAdapter(GraphicSpec)
+HOLD_AFTER_LAST_OP = 1.5  # keep the card up long enough to read the final state
+HOOK_SECONDS = 3.0  # matches theme.hook.seconds in the renderer
+
+
+def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
+                      component: str | None = None) -> Graphic | None:
+    """Pick (word indices) -> typed Graphic (seconds). None if the pick is unusable."""
+    span = _span(words, p.from_word, p.to_word)
+    if not span:
+        return None
+    ops = sorted((o for o in p.ops if 0 <= o.at_word < len(words)), key=lambda o: o.at_word)
+    at = lambda o: max(span[0], words[o.at_word].start)  # noqa: E731
+    start = span[0]
+    end = min(duration, max(span[1], (at(ops[-1]) if ops else start) + HOLD_AFTER_LAST_OP))
+    common = {"template": p.template, "title": p.title}
+    if p.template == "bst":
+        spec = {**common, "ops": [{"op": o.op, "value": o.value, "at": at(o)} for o in ops]}
+    elif p.template == "array":
+        spec = {**common, "values": p.values, "style": p.style,
+                "ops": [{"op": o.op, "i": o.i, "j": o.j, "label": o.label, "at": at(o)} for o in ops]}
+    elif p.template == "code":
+        spec = {**common, "language": p.language or "python", "code": p.code,
+                "ops": [{"op": o.op, "lines": o.lines, "at": at(o)} for o in ops]}
+    elif p.template == "flow":
+        spec = {**common, "nodes": [n.model_dump() for n in p.nodes], "edges": [e.model_dump() for e in p.edges],
+                "ops": [{"op": o.op, "ids": o.ids, "at": at(o)} for o in ops]}
+    else:  # custom: only usable once the graphics agent has produced a component
+        if not component:
+            return None
+        spec = {**common, "component": component, "beats": [at(o) for o in ops]}
+    try:
+        return Graphic(start=start, end=end, spec=_SPEC.validate_python(spec))
+    except ValidationError:
+        return None
+
+
+def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[Word], d: Decisions,
+           custom_components: dict[int, str] | None = None) -> EDL:
+    """`custom_components` maps the index of a custom pick in `d.graphics` to its generated component."""
+    cfg = config.load()
+    duration = round(sum(s.src_end - s.src_start for s in segments), 3)
+    known = {a.path: a.kind for a in library.load_index()}
+
+    for i in d.emphasis:
+        if 0 <= i < len(words):
+            words[i].emphasis = True
+
+    # Overlays must not overlap. Graphics claim time first, then b-roll, then pop-ups.
+    taken: list[tuple[float, float]] = []
+
+    def free(s: float, e: float) -> bool:
+        return all(e <= ts or s >= te for ts, te in taken)
+
+    graphics = []
+    for idx, p in enumerate(d.graphics):
+        if len(graphics) >= cfg["claude"]["max_graphics"]:
+            break
+        g = graphic_from_pick(p, words, duration, (custom_components or {}).get(idx))
+        if g and g.start < HOOK_SECONDS:  # hook title owns the top of the frame; slide the card in after it
+            g = g.model_copy(update={"start": HOOK_SECONDS}) if g.end - HOOK_SECONDS >= 2.0 else None
+        if g and free(g.start, g.end):
+            taken.append((g.start, g.end))
+            graphics.append(g)
+
+    broll = []
+    for p in sorted(d.broll, key=lambda p: p.from_word):
+        span = _span(words, p.from_word, p.to_word)
+        if span and known.get(p.asset) == "broll" and free(*span):
+            taken.append(span)
+            mode = "split" if "/fetched/screenshot/" in p.asset else p.mode  # full-frame crop cuts page text
+            broll.append(BRoll(asset=p.asset, start=span[0], end=min(span[1], duration), mode=mode))
+    popups = []
+    for p in sorted(d.popups, key=lambda p: p.from_word):
+        span = _span(words, p.from_word, p.to_word)
+        if span and free(*span) and (p.kind in ("text", "emoji") or known.get(p.content) == "overlays"):
+            taken.append(span)
+            popups.append(PopUp(kind=p.kind, content=p.content, start=span[0], end=min(span[1], duration),
+                                position=p.position))
+    sfx = [SoundEffect(asset=s.asset, start=words[s.at_word].start)
+           for s in d.sfx if known.get(s.asset) == "sfx" and 0 <= s.at_word < len(words)]
+    music = Music(asset=d.music) if known.get(d.music) == "music" else None
+
+    out = cfg["output"]
+    return EDL(video_id=video_id, source=source_rel, format=cfg["format"], fps=out["fps"], width=out["width"],
+               height=out["height"], duration=duration, hook=d.hook, segments=segments, words=words,
+               broll=broll, popups=popups, sfx=sfx, graphics=graphics, music=music)

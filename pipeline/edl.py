@@ -1,0 +1,180 @@
+"""Edit Decision List: the contract between the Python planner and the Remotion renderer.
+
+All times are in seconds on the OUTPUT timeline (after deadspace cuts), except
+`Segment.src_start/src_end` which point into the source video. TypeScript types in
+render/src/edl.types.ts are generated from this file (`reel schema`), so change it here only.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+SCHEMA_VERSION = 1
+
+
+class Segment(BaseModel):
+    """A kept range of the source video, laid end-to-end on the output timeline."""
+
+    src_start: float
+    src_end: float
+    zoom: float = Field(1.0, ge=1.0, le=1.5, description="Punch-in scale for this segment")
+
+
+class Word(BaseModel):
+    text: str
+    start: float
+    end: float
+    emphasis: bool = False
+
+
+class BRoll(BaseModel):
+    asset: str = Field(description="Path relative to library/, e.g. broll/laptop-typing.mp4")
+    start: float
+    end: float
+    mode: Literal["full", "split"] = "full"  # full = covers speaker, split = top half
+
+
+class PopUp(BaseModel):
+    """Text/emoji card, or an overlays/ image or short video clip, that pops in over the speaker."""
+
+    kind: Literal["text", "emoji", "image", "video"] = "text"
+    content: str = Field(description="Text, emoji, or library-relative overlay path for image/video")
+    start: float
+    end: float
+    position: Literal["top", "center", "bottom"] = "top"
+
+
+class SoundEffect(BaseModel):
+    asset: str
+    start: float
+    volume: float = Field(0.6, ge=0, le=1)
+
+
+class BstOp(BaseModel):
+    op: Literal["insert", "search", "highlight", "remove"]
+    value: int
+    at: float
+
+
+class BstSpec(BaseModel):
+    """Binary search tree built and queried step by step."""
+
+    template: Literal["bst"]
+    title: str = ""
+    ops: list[BstOp]
+
+
+class ArrayOp(BaseModel):
+    op: Literal["compare", "swap", "mark", "pointer", "split"]
+    i: int
+    j: int | None = None
+    label: str = ""  # pointer name, e.g. "lo", "mid", "hi"
+    at: float
+
+
+class ArraySpec(BaseModel):
+    """Array for sorting / searching walkthroughs. Indices refer to positions at the time of the op."""
+
+    template: Literal["array"]
+    title: str = ""
+    values: list[int]
+    style: Literal["bars", "boxes"] = "boxes"
+    ops: list[ArrayOp]
+
+
+class CodeOp(BaseModel):
+    op: Literal["type", "highlight"]
+    lines: list[int]  # 1-based
+    at: float
+
+
+class CodeSpec(BaseModel):
+    template: Literal["code"]
+    title: str = ""
+    language: str = "python"
+    code: str
+    ops: list[CodeOp]
+
+
+class FlowNode(BaseModel):
+    id: str
+    label: str
+    kind: Literal["client", "server", "db", "queue", "plain"] = "plain"
+
+
+class FlowEdge(BaseModel):
+    source: str
+    target: str
+    label: str = ""
+
+
+class FlowOp(BaseModel):
+    op: Literal["reveal", "pulse", "traverse"]
+    ids: list[str]  # node ids; for traverse, the path in order
+    at: float
+
+
+class FlowSpec(BaseModel):
+    """Nodes and edges: architecture diagrams, request flows, BFS/DFS."""
+
+    template: Literal["flow"]
+    title: str = ""
+    nodes: list[FlowNode]
+    edges: list[FlowEdge]
+    ops: list[FlowOp]
+
+
+class CustomSpec(BaseModel):
+    """One-off component written by the graphics agent (render/src/generated/)."""
+
+    template: Literal["custom"]
+    title: str = ""
+    component: str
+    beats: list[float] = []
+
+
+GraphicSpec = Annotated[BstSpec | ArraySpec | CodeSpec | FlowSpec | CustomSpec, Field(discriminator="template")]
+
+
+class Graphic(BaseModel):
+    """Explainer graphic in a top-half card, speaker visible below."""
+
+    start: float
+    end: float
+    spec: GraphicSpec
+
+
+class Music(BaseModel):
+    asset: str
+    volume: float = Field(0.12, ge=0, le=1)
+
+
+class EDL(BaseModel):
+    schema_version: int = SCHEMA_VERSION
+    video_id: str
+    source: str = Field(description="Source video path, relative to render/public/")
+    format: str
+    fps: int
+    width: int
+    height: int
+    duration: float
+    hook: str = Field("", description="Title text shown during the first seconds")
+    segments: list[Segment]
+    words: list[Word]
+    broll: list[BRoll] = []
+    popups: list[PopUp] = []
+    sfx: list[SoundEffect] = []
+    graphics: list[Graphic] = []
+    music: Music | None = None
+
+    @model_validator(mode="after")
+    def _check_bounds(self) -> EDL:
+        for item in [*self.broll, *self.popups, *self.graphics]:
+            if not (0 <= item.start < item.end <= self.duration + 0.05):
+                raise ValueError(f"{type(item).__name__} {item.start}-{item.end} outside 0-{self.duration}")
+        for s in self.sfx:
+            if not 0 <= s.start <= self.duration:
+                raise ValueError(f"Sfx at {s.start} outside 0-{self.duration}")
+        return self

@@ -1,0 +1,160 @@
+import React from "react";
+import {
+  AbsoluteFill, Audio, Img, interpolate, Loop, OffthreadVideo, Sequence, spring, staticFile,
+  useCurrentFrame, useVideoConfig,
+} from "remotion";
+import type { BRoll, Music, PopUp, SoundEffect } from "../edl.types";
+import type { Theme } from "../formats/clean-bold-v1/theme";
+
+const lib = (p: string) => staticFile(`library/${p}`);
+const f = (s: number, fps: number) => Math.round(s * fps);
+export const isStill = (p: string) => /\.(png|jpe?g|webp|gif)$/i.test(p);
+
+// Slow push-in with a drift whose direction alternates per clip, so stills don't feel frozen.
+const KenBurns: React.FC<{ src: string; len: number; index: number }> = ({ src, len, index }) => {
+  const frame = useCurrentFrame();
+  const p = interpolate(frame, [0, Math.max(1, len)], [0, 1], { extrapolateRight: "clamp" });
+  const dir = index % 2 === 0 ? 1 : -1;
+  return (
+    <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover",
+      transform: `scale(${1 + 0.08 * p}) translateX(${dir * 2 * p}%)` }} />
+  );
+};
+
+const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }> = ({ b, theme, len, index }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const inP = spring({ frame, fps, config: { damping: 18, stiffness: 180 } });
+  const out = interpolate(frame, [len - 4, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const video = isStill(b.asset) ? (
+    <KenBurns src={lib(b.asset)} len={len} index={index} />
+  ) : (
+    <OffthreadVideo muted src={lib(b.asset)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+  );
+  if (b.mode === "split") {
+    const m = theme.broll.splitMargin;
+    return (
+      <AbsoluteFill style={{ padding: m, height: "50%", opacity: out }}>
+        <div style={{ width: "100%", height: "100%", borderRadius: theme.broll.splitRadius, overflow: "hidden",
+          transform: `translateY(${(1 - inP) * -60}px)`, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
+          {video}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  return <AbsoluteFill style={{ opacity: Math.min(inP * 1.5, 1) * out, transform: `scale(${1.08 - 0.08 * inP})` }}>{video}</AbsoluteFill>;
+};
+
+export const BRollLayer: React.FC<{ items: BRoll[]; theme: Theme }> = ({ items, theme }) => {
+  const { fps } = useVideoConfig();
+  return (
+    <>
+      {items.map((b, i) => {
+        const len = f(b.end, fps) - f(b.start, fps);
+        return (
+          <Sequence key={i} from={f(b.start, fps)} durationInFrames={len}>
+            <BRollClip b={b} theme={theme} len={len} index={i} />
+          </Sequence>
+        );
+      })}
+    </>
+  );
+};
+
+const PopUpCard: React.FC<{ p: PopUp; theme: Theme; len: number }> = ({ p, theme, len }) => {
+  const frame = useCurrentFrame();
+  const { fps, height } = useVideoConfig();
+  const pop = spring({ frame, fps, config: { damping: 10, stiffness: 260, mass: 0.6 } });
+  const out = interpolate(frame, [len - 5, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const top = { top: 0.14, center: 0.4, bottom: 0.52 }[p.position ?? "top"] * height;
+  const s = theme.popup;
+  let body: React.ReactNode;
+  if (p.kind === "video") {
+    body = (
+      <div style={{ width: 760, aspectRatio: "16 / 10", borderRadius: s.radius, overflow: "hidden",
+        border: `8px solid ${s.accent}`, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
+        <OffthreadVideo muted src={lib(p.content)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </div>
+    );
+  } else if (p.kind === "image") {
+    body = <Img src={lib(p.content)} style={{ maxWidth: 640, maxHeight: 520, borderRadius: s.radius }} />;
+  } else if (p.kind === "emoji") {
+    body = <span style={{ fontSize: s.fontSize * 2.2 }}>{p.content}</span>;
+  } else {
+    body = (
+      <div style={{ background: s.background, color: s.color, fontFamily: theme.font, fontWeight: 900,
+        fontSize: s.fontSize, padding: "18px 40px", borderRadius: s.radius, borderBottom: `10px solid ${s.accent}`,
+        textTransform: "uppercase", textAlign: "center", maxWidth: 900 }}>
+        {p.content}
+      </div>
+    );
+  }
+  return (
+    <AbsoluteFill style={{ top, height: "auto", alignItems: "center" }}>
+      <div style={{ transform: `scale(${pop * out}) rotate(${(1 - pop) * -8}deg)` }}>{body}</div>
+    </AbsoluteFill>
+  );
+};
+
+export const PopUpLayer: React.FC<{ items: PopUp[]; theme: Theme }> = ({ items, theme }) => {
+  const { fps } = useVideoConfig();
+  return (
+    <>
+      {items.map((p, i) => {
+        const len = f(p.end, fps) - f(p.start, fps);
+        return (
+          <Sequence key={i} from={f(p.start, fps)} durationInFrames={len}>
+            <PopUpCard p={p} theme={theme} len={len} />
+          </Sequence>
+        );
+      })}
+    </>
+  );
+};
+
+export const Hook: React.FC<{ text: string; theme: Theme }> = ({ text, theme }) => {
+  const frame = useCurrentFrame();
+  const { fps, height } = useVideoConfig();
+  const len = theme.hook.seconds * fps;
+  if (!text || frame >= len) return null;
+  const inP = spring({ frame, fps, config: { damping: 14 } });
+  const out = interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp" });
+  return (
+    <AbsoluteFill style={{ top: height * 0.1, height: "auto", alignItems: "center", padding: "0 60px" }}>
+      <div style={{ background: theme.hook.background, color: theme.hook.color, fontFamily: theme.font,
+        fontWeight: 900, fontSize: theme.hook.fontSize, padding: "16px 32px", borderRadius: 16, textAlign: "center",
+        textTransform: "uppercase", lineHeight: 1.1, opacity: out, transform: `translateY(${(1 - inP) * -40}px)` }}>
+        {text}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+export const ProgressBar: React.FC<{ theme: Theme }> = ({ theme }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  return (
+    <AbsoluteFill style={{ top: "auto", bottom: 0, height: theme.progressBar.height }}>
+      <div style={{ width: `${(frame / durationInFrames) * 100}%`, height: "100%", background: theme.progressBar.color }} />
+    </AbsoluteFill>
+  );
+};
+
+export const AudioLayer: React.FC<{ sfx: SoundEffect[]; music?: Music | null }> = ({ sfx, music }) => {
+  const { fps, durationInFrames } = useVideoConfig();
+  return (
+    <>
+      {sfx.map((s, i) => (
+        <Sequence key={i} from={f(s.start, fps)}>
+          <Audio src={lib(s.asset)} volume={s.volume ?? 0.6} />
+        </Sequence>
+      ))}
+      {music ? (
+        <Loop durationInFrames={durationInFrames}>
+          <Audio src={lib(music.asset)} volume={music.volume ?? 0.12} loop />
+        </Loop>
+      ) : null}
+    </>
+  );
+};
+

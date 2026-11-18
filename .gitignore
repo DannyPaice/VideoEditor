@@ -1,0 +1,18 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+render/out/
+render/public/media/
+render/public/library/
+.DS_Store
+
+# media is large; keep folder structure only
+inbox/*
+work/*
+out/*
+library/**/*.*
+!**/.gitkeep
+!library/index.json

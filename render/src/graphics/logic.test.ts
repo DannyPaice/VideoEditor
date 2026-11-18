@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { arrayState, bstState, codeState, flowState, layoutBst, layoutFlow, searchPath, SEARCH_STEP } from "./logic";
+
+const ins = (value: number, at: number) => ({ op: "insert" as const, value, at });
+
+describe("bst", () => {
+  it("lays out by in-order rank and depth", () => {
+    const { pos, edges } = layoutBst([8, 3, 10, 1, 6], 600, 0, 100);
+    const xs = [1, 3, 6, 8, 10].map((v) => pos.get(v)!.x);
+    expect([...xs].sort((a, b) => a - b)).toEqual(xs); // in-order => left to right
+    expect(pos.get(8)!.y).toBe(0);
+    expect(pos.get(6)!.y).toBe(200);
+    expect(edges).toContainEqual([3, 6]);
+  });
+
+  it("replays inserts up to t and remembers the previous set for tweening", () => {
+    const s = bstState([ins(8, 0), ins(3, 1), ins(10, 2)], 1.5);
+    expect(s.values).toEqual([8, 3]);
+    expect(s.before).toEqual([8]);
+    expect(s.latestStructuralAt).toBe(1);
+  });
+
+  it("walks the search path one node per step and marks found", () => {
+    const ops = [ins(8, 0), ins(3, 0.1), ins(6, 0.2), { op: "search" as const, value: 6, at: 1 }];
+    expect(searchPath([8, 3, 6], 6)).toEqual([8, 3, 6]);
+    expect(bstState(ops, 1).visiting).toEqual([8]);
+    expect(bstState(ops, 1 + SEARCH_STEP).visiting).toEqual([8, 3]);
+    const end = bstState(ops, 1 + 3 * SEARCH_STEP);
+    expect(end.visiting).toEqual([8, 3, 6]);
+    expect(end.found).toBe(6);
+  });
+
+  it("does not mark found when the value is absent", () => {
+    const ops = [ins(8, 0), ins(3, 0.1), { op: "search" as const, value: 5, at: 1 }];
+    expect(bstState(ops, 5).found).toBeUndefined();
+  });
+});
+
+describe("array", () => {
+  it("applies swaps in order and keeps marks/pointers", () => {
+    const s = arrayState(3, [
+      { op: "swap", i: 0, j: 2, at: 1, label: "" },
+      { op: "mark", i: 2, at: 2, label: "" },
+      { op: "pointer", i: 1, label: "mid", at: 3 },
+      { op: "compare", i: 0, j: 1, at: 4, label: "" },
+    ], 4);
+    expect(s.order).toEqual([2, 1, 0]);
+    expect(s.marked.has(2)).toBe(true);
+    expect(s.pointers.get("mid")).toBe(1);
+    expect(s.comparing).toEqual([0, 1]);
+  });
+
+  it("ignores out-of-range indices", () => {
+    expect(arrayState(2, [{ op: "swap", i: 0, j: 9, at: 0, label: "" }], 1).order).toEqual([0, 1]);
+  });
+});
+
+describe("code", () => {
+  const lines = ["def f():", "    return 1"];
+  it("hides typed lines until their op, then reveals progressively", () => {
+    const ops = [{ op: "type" as const, lines: [1, 2], at: 1 }];
+    expect(codeState(lines, ops, 0.5).visibleChars.get(1)).toBeUndefined();
+    expect(codeState(lines, ops, 1.1).visibleChars.get(1)).toBe(4);
+    expect(codeState(lines, ops, 5).visibleChars.get(2)).toBe(12);
+  });
+  it("shows everything with no type ops and tracks the latest highlight", () => {
+    const s = codeState(lines, [{ op: "highlight", lines: [2], at: 0 }], 1);
+    expect(s.visibleChars.get(1)).toBe(8);
+    expect(s.highlighted).toEqual([2]);
+  });
+});
+
+describe("flow", () => {
+  const nodes = [
+    { id: "c", label: "Client", kind: "client" as const },
+    { id: "a", label: "API", kind: "server" as const },
+    { id: "d", label: "DB", kind: "db" as const },
+  ];
+  const edges = [{ source: "c", target: "a", label: "" }, { source: "a", target: "d", label: "" }];
+  it("puts BFS depth in columns", () => {
+    const pos = layoutFlow(nodes, edges, 900, 600);
+    expect(pos.get("c")!.x).toBeLessThan(pos.get("a")!.x);
+    expect(pos.get("a")!.x).toBeLessThan(pos.get("d")!.x);
+  });
+  it("reveals only named nodes when reveal ops exist", () => {
+    const s = flowState(nodes, [{ op: "reveal", ids: ["c"], at: 1 }], 2);
+    expect([...s.visible]).toEqual(["c"]);
+  });
+});

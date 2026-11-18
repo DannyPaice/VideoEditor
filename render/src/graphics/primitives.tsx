@@ -1,0 +1,107 @@
+// Building blocks for every explainer graphic, catalog and AI-generated alike. Generated
+// components may only import from here (plus react/remotion) so they inherit the format's look.
+import React from "react";
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { theme } from "../formats/clean-bold-v1/theme";
+
+export { theme };
+export type GraphicTheme = typeof theme.graphics;
+
+/** Drawing area inside the card. Graphics draw in this coordinate space; the SVG scales it to fit. */
+export const VIEW = { w: 1000, h: 700 };
+
+/** Absolute output-timeline seconds, given the graphic's start (frames inside a Sequence are relative). */
+export const useTime = (offset: number) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return { t: offset + frame / fps, frame, fps };
+};
+
+/** 0→1 spring that starts at absolute time `at`. Safe to call in loops (not a hook). */
+export const springAt = (t: number, at: number, fps: number, stiff = 200) =>
+  !Number.isFinite(at) ? 1 : at > t ? 0 : spring({ frame: Math.round((t - at) * fps), fps, config: { damping: 16, stiffness: stiff } });
+
+export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+
+/** Top-half card (speaker stays visible below). Same geometry as split-mode b-roll. */
+export const GraphicCard: React.FC<{ title?: string; len: number; children: React.ReactNode }> = ({ title, len, children }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const g = theme.graphics;
+  const inP = spring({ frame, fps, config: { damping: 18, stiffness: 180 } });
+  const out = interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill style={{ padding: theme.broll.splitMargin, height: "50%", opacity: out }}>
+      <div style={{
+        width: "100%", height: "100%", background: g.cardBg, borderRadius: theme.broll.splitRadius,
+        boxShadow: "0 20px 60px rgba(0,0,0,.55)", display: "flex", flexDirection: "column", overflow: "hidden",
+        transform: `translateY(${(1 - inP) * -60}px) scale(${0.96 + 0.04 * inP})`,
+      }}>
+        {title ? (
+          <div style={{ fontFamily: theme.font, fontWeight: 900, fontSize: 44, color: g.title, textTransform: "uppercase",
+            padding: "26px 36px 0", letterSpacing: 1 }}>{title}</div>
+        ) : null}
+        <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} preserveAspectRatio="xMidYMid meet" style={{ flex: 1, width: "100%" }}>
+          {children}
+        </svg>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+export const Node: React.FC<{
+  x: number; y: number; r?: number; label: string | number; fill?: string; stroke?: string;
+  color?: string; scale?: number; opacity?: number;
+}> = ({ x, y, r = 46, label, fill, stroke, color, scale = 1, opacity = 1 }) => {
+  const g = theme.graphics;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} opacity={opacity}>
+      <circle r={r} fill={fill ?? g.node} stroke={stroke ?? g.nodeStroke} strokeWidth={6} />
+      <text textAnchor="middle" dominantBaseline="central" fontFamily={theme.font} fontWeight={900}
+        fontSize={r * 0.8} fill={color ?? g.nodeText}>{label}</text>
+    </g>
+  );
+};
+
+/** Line that draws itself on as `progress` goes 0→1. */
+export const Edge: React.FC<{
+  x1: number; y1: number; x2: number; y2: number; progress?: number; color?: string; width?: number; arrow?: boolean;
+}> = ({ x1, y1, x2, y2, progress = 1, color, width = 6, arrow }) => {
+  const c = color ?? theme.graphics.edge;
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const tipX = x1 + Math.cos(ang) * len * progress;
+  const tipY = y1 + Math.sin(ang) * len * progress;
+  return (
+    <g>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={width} strokeLinecap="round"
+        strokeDasharray={len} strokeDashoffset={len * (1 - progress)} />
+      {arrow && progress > 0.95 ? (
+        <polygon points="0,0 -26,-13 -26,13" fill={c}
+          transform={`translate(${tipX} ${tipY}) rotate(${(ang * 180) / Math.PI})`} />
+      ) : null}
+    </g>
+  );
+};
+
+export const Box: React.FC<{
+  x: number; y: number; w: number; h: number; label: string | number; fill?: string; color?: string;
+  stroke?: string; fontSize?: number; opacity?: number; scale?: number; radius?: number;
+}> = ({ x, y, w, h, label, fill, color, stroke, fontSize = 44, opacity = 1, scale = 1, radius = 16 }) => {
+  const g = theme.graphics;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} opacity={opacity}>
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={radius} fill={fill ?? g.node}
+        stroke={stroke ?? g.nodeStroke} strokeWidth={5} />
+      <text textAnchor="middle" dominantBaseline="central" fontFamily={theme.font} fontWeight={900}
+        fontSize={fontSize} fill={color ?? g.nodeText}>{label}</text>
+    </g>
+  );
+};
+
+export const Label: React.FC<{ x: number; y: number; text: string; color?: string; size?: number }> = ({
+  x, y, text, color, size = 34,
+}) => (
+  <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontFamily={theme.font} fontWeight={800}
+    fontSize={size} fill={color ?? theme.graphics.title}>{text}</text>
+);

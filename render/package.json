@@ -1,0 +1,26 @@
+{
+  "name": "reel-render",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "types": "json2ts -i src/edl.schema.json -o src/edl.types.ts --no-additionalProperties --bannerComment \"// Generated from pipeline/edl.py (uv run reel schema, then npm run types). Do not edit.\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.544",
+    "@remotion/cli": "^4.0.544",
+    "@remotion/google-fonts": "^4.0.544",
+    "@remotion/renderer": "^4.0.544",
+    "prism-react-renderer": "^2.4.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.544",
+    "simple-icons": "^15.22.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.31",
+    "json-schema-to-typescript": "^15.0.4",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

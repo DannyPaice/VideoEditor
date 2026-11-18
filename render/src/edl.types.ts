@@ -1,0 +1,240 @@
+// Generated from pipeline/edl.py (uv run reel schema, then npm run types). Do not edit.
+
+export type SchemaVersion = number;
+export type VideoId = string;
+/**
+ * Source video path, relative to render/public/
+ */
+export type Source = string;
+export type Format = string;
+export type Fps = number;
+export type Width = number;
+export type Height = number;
+export type Duration = number;
+/**
+ * Title text shown during the first seconds
+ */
+export type Hook = string;
+export type SrcStart = number;
+export type SrcEnd = number;
+/**
+ * Punch-in scale for this segment
+ */
+export type Zoom = number;
+export type Segments = Segment[];
+export type Text = string;
+export type Start = number;
+export type End = number;
+export type Emphasis = boolean;
+export type Words = Word[];
+/**
+ * Path relative to library/, e.g. broll/laptop-typing.mp4
+ */
+export type Asset = string;
+export type Start1 = number;
+export type End1 = number;
+export type Mode = "full" | "split";
+export type Broll = BRoll[];
+export type Kind = "text" | "emoji" | "image" | "video";
+/**
+ * Text, emoji, or library-relative overlay path for image/video
+ */
+export type Content = string;
+export type Start2 = number;
+export type End2 = number;
+export type Position = "top" | "center" | "bottom";
+export type Popups = PopUp[];
+export type Asset1 = string;
+export type Start3 = number;
+export type Volume = number;
+export type Sfx = SoundEffect[];
+export type Start4 = number;
+export type End3 = number;
+export type Spec = BstSpec | ArraySpec | CodeSpec | FlowSpec | CustomSpec;
+export type Template = "bst";
+export type Title = string;
+export type Op = "insert" | "search" | "highlight" | "remove";
+export type Value = number;
+export type At = number;
+export type Ops = BstOp[];
+export type Template1 = "array";
+export type Title1 = string;
+export type Values = number[];
+export type Style = "bars" | "boxes";
+export type Op1 = "compare" | "swap" | "mark" | "pointer" | "split";
+export type I = number;
+export type J = number | null;
+export type Label = string;
+export type At1 = number;
+export type Ops1 = ArrayOp[];
+export type Template2 = "code";
+export type Title2 = string;
+export type Language = string;
+export type Code = string;
+export type Op2 = "type" | "highlight";
+export type Lines = number[];
+export type At2 = number;
+export type Ops2 = CodeOp[];
+export type Template3 = "flow";
+export type Title3 = string;
+export type Id = string;
+export type Label1 = string;
+export type Kind1 = "client" | "server" | "db" | "queue" | "plain";
+export type Nodes = FlowNode[];
+export type Source1 = string;
+export type Target = string;
+export type Label2 = string;
+export type Edges = FlowEdge[];
+export type Op3 = "reveal" | "pulse" | "traverse";
+export type Ids = string[];
+export type At3 = number;
+export type Ops3 = FlowOp[];
+export type Template4 = "custom";
+export type Title4 = string;
+export type Component = string;
+export type Beats = number[];
+export type Graphics = Graphic[];
+export type Asset2 = string;
+export type Volume1 = number;
+
+export interface EDL {
+  schema_version?: SchemaVersion;
+  video_id: VideoId;
+  source: Source;
+  format: Format;
+  fps: Fps;
+  width: Width;
+  height: Height;
+  duration: Duration;
+  hook?: Hook;
+  segments: Segments;
+  words: Words;
+  broll?: Broll;
+  popups?: Popups;
+  sfx?: Sfx;
+  graphics?: Graphics;
+  music?: Music | null;
+}
+/**
+ * A kept range of the source video, laid end-to-end on the output timeline.
+ */
+export interface Segment {
+  src_start: SrcStart;
+  src_end: SrcEnd;
+  zoom?: Zoom;
+}
+export interface Word {
+  text: Text;
+  start: Start;
+  end: End;
+  emphasis?: Emphasis;
+}
+export interface BRoll {
+  asset: Asset;
+  start: Start1;
+  end: End1;
+  mode?: Mode;
+}
+/**
+ * Text/emoji card, or an overlays/ image or short video clip, that pops in over the speaker.
+ */
+export interface PopUp {
+  kind?: Kind;
+  content: Content;
+  start: Start2;
+  end: End2;
+  position?: Position;
+}
+export interface SoundEffect {
+  asset: Asset1;
+  start: Start3;
+  volume?: Volume;
+}
+/**
+ * Explainer graphic in a top-half card, speaker visible below.
+ */
+export interface Graphic {
+  start: Start4;
+  end: End3;
+  spec: Spec;
+}
+/**
+ * Binary search tree built and queried step by step.
+ */
+export interface BstSpec {
+  template: Template;
+  title?: Title;
+  ops: Ops;
+}
+export interface BstOp {
+  op: Op;
+  value: Value;
+  at: At;
+}
+/**
+ * Array for sorting / searching walkthroughs. Indices refer to positions at the time of the op.
+ */
+export interface ArraySpec {
+  template: Template1;
+  title?: Title1;
+  values: Values;
+  style?: Style;
+  ops: Ops1;
+}
+export interface ArrayOp {
+  op: Op1;
+  i: I;
+  j?: J;
+  label?: Label;
+  at: At1;
+}
+export interface CodeSpec {
+  template: Template2;
+  title?: Title2;
+  language?: Language;
+  code: Code;
+  ops: Ops2;
+}
+export interface CodeOp {
+  op: Op2;
+  lines: Lines;
+  at: At2;
+}
+/**
+ * Nodes and edges: architecture diagrams, request flows, BFS/DFS.
+ */
+export interface FlowSpec {
+  template: Template3;
+  title?: Title3;
+  nodes: Nodes;
+  edges: Edges;
+  ops: Ops3;
+}
+export interface FlowNode {
+  id: Id;
+  label: Label1;
+  kind?: Kind1;
+}
+export interface FlowEdge {
+  source: Source1;
+  target: Target;
+  label?: Label2;
+}
+export interface FlowOp {
+  op: Op3;
+  ids: Ids;
+  at: At3;
+}
+/**
+ * One-off component written by the graphics agent (render/src/generated/).
+ */
+export interface CustomSpec {
+  template: Template4;
+  title?: Title4;
+  component: Component;
+  beats?: Beats;
+}
+export interface Music {
+  asset: Asset2;
+  volume?: Volume1;
+}

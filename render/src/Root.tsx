@@ -1,0 +1,69 @@
+import React from "react";
+import { AbsoluteFill, Composition } from "remotion";
+import type { CustomSpec, EDL } from "./edl.types";
+import { formats } from "./formats";
+import { generated } from "./generated";
+
+const Reel: React.FC<{ edl: EDL }> = ({ edl }) => {
+  const Format = formats[edl.format];
+  if (!Format) throw new Error(`Unknown format "${edl.format}". Registered: ${Object.keys(formats).join(", ")}`);
+  return <Format edl={edl} />;
+};
+
+// Placeholder used only when Studio opens without --props.
+const empty: EDL = {
+  video_id: "empty", source: "", format: "clean-bold-v1", fps: 30, width: 1080, height: 1920,
+  duration: 1, segments: [], words: [],
+};
+
+type PreviewProps = { component: string; spec: CustomSpec; start: number; end: number; fps: number };
+
+// The graphics agent's test bench: one generated graphic over a stand-in for the speaker.
+const GeneratedPreview: React.FC<PreviewProps> = ({ component, spec, start, end, fps }) => {
+  const C = generated[component];
+  return (
+    <AbsoluteFill style={{ background: "linear-gradient(#3a3f47, #23272e)" }}>
+      <AbsoluteFill style={{ top: "55%", alignItems: "center", color: "#8a929c", fontSize: 48, fontFamily: "sans-serif" }}>
+        (speaker visible here)
+      </AbsoluteFill>
+      {C ? <C spec={spec} offset={start} len={Math.round((end - start) * fps)} /> : (
+        <AbsoluteFill style={{ color: "red", fontSize: 60, padding: 60 }}>Component "{component}" not registered</AbsoluteFill>
+      )}
+    </AbsoluteFill>
+  );
+};
+
+export const Root: React.FC = () => (
+  <>
+  <Composition
+    id="GeneratedPreview"
+    component={GeneratedPreview}
+    defaultProps={{ component: "", spec: { template: "custom", component: "", beats: [] }, start: 0, end: 1, fps: 30 } as PreviewProps}
+    width={1080}
+    height={1920}
+    fps={30}
+    durationInFrames={30}
+    calculateMetadata={({ props }) => ({
+      durationInFrames: Math.max(1, Math.round((props.end - props.start) * props.fps)), fps: props.fps,
+    })}
+  />
+  <Composition
+    id="Reel"
+    component={Reel}
+    defaultProps={{ edl: empty }}
+    width={1080}
+    height={1920}
+    fps={30}
+    durationInFrames={30}
+    // Size and length come from the EDL; `reel render` passes the whole EDL as props.
+    calculateMetadata={({ props }) => {
+      const edl = (props as unknown as { edl?: EDL }).edl ?? (props as unknown as EDL);
+      return {
+        props: { edl },
+        width: edl.width, height: edl.height, fps: edl.fps,
+        durationInFrames: Math.max(1, Math.round(edl.duration * edl.fps)),
+      };
+    }}
+  />
+  </>
+);
