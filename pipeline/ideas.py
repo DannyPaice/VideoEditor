@@ -23,13 +23,16 @@ class IdeaBatch(BaseModel):
     ideas: list[Idea]
 
 
-def generate(count: int = 5, topic: str | None = None) -> list[briefs.Brief]:
+SYSTEM = ("You are a short-form content strategist for a tech/coding creator. "
+          "Hooks are specific and concrete, never clickbait that the video doesn't pay off.")
+
+
+def build_prompt(count: int = 5, topic: str | None = None) -> str:
     ch = config.load()["channel"]
     existing = "\n".join(f"- {b.hook}" for b in briefs.all_briefs()) or "(none)"
     assets = library.load_index()
     tags = sorted({t for a in assets if a.kind == "broll" for t in a.tags})
-
-    prompt = f"""Channel niche: {ch['niche']}
+    return f"""Channel niche: {ch['niche']}
 Audience: {ch['audience']}
 Tone: {ch['tone']}
 Default CTA: {ch['default_cta']}
@@ -44,10 +47,8 @@ Prefer b-roll tags that already exist in the library where they fit: {', '.join(
 Already planned (don't repeat these angles):
 {existing}"""
 
-    batch = claude.ask(prompt, IdeaBatch, effort="high", system=(
-        "You are a short-form content strategist for a tech/coding creator. "
-        "Hooks are specific and concrete, never clickbait that the video doesn't pay off."))
 
+def save_ideas(batch: IdeaBatch) -> list[briefs.Brief]:
     out = []
     for idea in batch.ideas:
         slug = re.sub(r"[^a-z0-9-]+", "-", idea.slug.lower()).strip("-")
@@ -61,3 +62,7 @@ Already planned (don't repeat these angles):
         b.save()
         out.append(b)
     return out
+
+
+def generate(count: int = 5, topic: str | None = None) -> list[briefs.Brief]:
+    return save_ideas(claude.ask(build_prompt(count, topic), IdeaBatch, system=SYSTEM, effort="high"))

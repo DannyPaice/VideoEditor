@@ -21,7 +21,7 @@ import anthropic
 from anthropic import beta_tool
 from anthropic.lib.tools import ToolError
 
-from . import config
+from . import claude, config
 from .edl import CustomSpec
 
 GEN_DIR = config.RENDER / "src" / "generated"
@@ -235,6 +235,10 @@ A catalog graphic to imitate for style and idioms (render/src/graphics/BstGraphi
                 break
     except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
         log(f"  ! graphics agent API error: {e}")
+    except TypeError as e:
+        if not claude.no_credentials(e):
+            raise
+        log("  ! graphics agent skipped: no Anthropic credentials")
 
     if state["done"] and path.exists() and not typecheck(path):
         stamp.write_text(request_hash)

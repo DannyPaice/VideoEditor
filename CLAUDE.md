@@ -21,6 +21,8 @@ uv run reel promote <id>/<Name>               # copy an agent-written graphic to
 uv run reel preview <id>                      # half-res render → work/<id>/preview.mp4
 uv run reel render <id>                       # final → out/<id>.mp4 (loudness-normalised)
 uv run reel run                               # plan + preview everything new in inbox/
+uv run reel plan <id> --handoff               # Claude Code decides instead of the API (see below)
+uv run reel graphic-check <id> <n>            # handoff: sandbox + tsc + stills for a custom graphic
 
 uv run pytest                                 # all tests
 uv run pytest tests/test_deadspace.py::test_short_gap_is_kept   # single test
@@ -43,6 +45,12 @@ Two halves joined by one JSON contract, the **EDL** (`pipeline/edl.py`, Pydantic
 - **Media for Remotion** must live under `render/public/` (`staticFile`). `ingest.publish_to_render` hardlinks masters to `render/public/media/` and library assets to `render/public/library/`; EDL paths are relative to those.
 - **Formats** (`render/src/formats/<name>/`, registered in `formats/index.ts`) are versioned. All visual constants live in the format's `theme.ts`. Don't restyle an existing format in place; copy to a new version so old EDLs re-render identically. `config.yaml` `format:` selects the one used for new plans.
 - Tunables (deadspace thresholds, Whisper model, Claude model, overlay limits, loudness, image-gen model/style) are in `config.yaml`, not code.
+
+### Planning modes (`config.yaml` `planning_mode`, overridden by `--api`/`--handoff`/`--rules`)
+- `api`: `claude.ask` / `graphics_agent.build` / `needs.plan_needs` call the Anthropic API. This is the original path and must keep working unchanged.
+- `handoff` (`pipeline/handoff.py`): `reel plan` writes `work/<id>/handoff.md` (the same `planner.build_prompt` + `planner.SYSTEM` + schemas) and raises `AwaitingHandoff`. The `/reel-handoff` project skill (`.claude/skills/reel-handoff/`) has Claude Code write `needs.json` and/or `decisions.json` (and custom components, checked with `reel graphic-check`). Decisions are tied to a hash of the transcript words, so stale ones are moved aside, never silently misapplied. No Anthropic API calls happen in this mode.
+- `rules`: `planner.rule_decisions`, no AI.
+- Shared prompt builders (`planner.build_prompt`, `ideas.build_prompt`) keep API and handoff requests identical. Change prompts there, not in one mode only.
 
 ### Explainer graphics (`render/src/graphics/`)
 - Catalog templates `bst`, `array`, `code`, `flow` are a typed discriminated union (`GraphicSpec` in `edl.py`). Each is a **pure function of (spec, absolute time)**: state machines live in `graphics/logic.ts` (vitest-tested), components only draw. Op `at` times and `CustomSpec.beats` are absolute output seconds; components get `offset` (graphic start) because frames inside a `Sequence` are relative.

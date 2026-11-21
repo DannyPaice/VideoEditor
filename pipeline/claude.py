@@ -16,6 +16,11 @@ class ClaudeUnavailable(RuntimeError):
     """Raised when Claude can't produce a result; callers fall back to rule-based logic."""
 
 
+def no_credentials(e: Exception) -> bool:
+    """With no key/profile at all, the SDK raises a plain TypeError at request time, not AuthenticationError."""
+    return isinstance(e, TypeError) and "authentication method" in str(e)
+
+
 def ask(prompt: str | list, schema: type[T], *, system: str, effort: str = "medium") -> T:
     try:
         client = anthropic.Anthropic()
@@ -31,7 +36,11 @@ def ask(prompt: str | list, schema: type[T], *, system: str, effort: str = "medi
             fallbacks="default",
         )
     except anthropic.AuthenticationError as e:
-        raise ClaudeUnavailable("No valid Anthropic credentials (set ANTHROPIC_API_KEY in .env)") from e
+        raise ClaudeUnavailable("Anthropic credentials rejected (check ANTHROPIC_API_KEY in .env)") from e
+    except TypeError as e:
+        if not no_credentials(e):
+            raise
+        raise ClaudeUnavailable("No Anthropic credentials (set ANTHROPIC_API_KEY in .env, or use --handoff)") from e
     except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
         raise ClaudeUnavailable(f"Claude API error: {e}") from e
 

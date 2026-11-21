@@ -16,13 +16,14 @@ OUT = ROOT / "out"
 BRIEFS = ROOT / "briefs"
 LIBRARY = ROOT / "library"
 RENDER = ROOT / "render"
+CONFIG_FILE = ROOT / "config.yaml"
 
 load_dotenv(ROOT / ".env")
 
 
 @lru_cache
 def load() -> dict[str, Any]:
-    with open(ROOT / "config.yaml") as f:
+    with open(CONFIG_FILE) as f:
         return yaml.safe_load(f)
 
 

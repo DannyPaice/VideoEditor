@@ -35,7 +35,9 @@ Fewer is better: at most 4 total."""
 def plan_needs(video_id: str, words: list[Word], brief: briefs.Brief | None) -> list[Need]:
     cache = config.work_dir(video_id) / "needs.json"
     if cache.exists():
-        return [Need(**n) for n in json.loads(cache.read_text())]
+        # API mode caches a bare list; handoff mode (Claude Code) writes the {"needs": [...]} schema.
+        data = json.loads(cache.read_text())
+        return Needs.model_validate(data if isinstance(data, dict) else {"needs": data}).needs
     urls = brief.urls if brief else []
     prompt = f"""Transcript: {' '.join(w.text for w in words)}
 

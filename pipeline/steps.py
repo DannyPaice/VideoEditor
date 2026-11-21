@@ -6,7 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
-from . import briefs, claude, config, deadspace, library, planner
+from . import briefs, claude, config, deadspace, handoff, library, planner
+from .handoff import AwaitingHandoff, HandoffInvalid  # noqa: F401  (re-exported for the CLI)
 from .sources import candidates, needs as needs_mod
 from .edl import EDL
 from .ingest import ingest, video_id_for
@@ -28,11 +29,19 @@ class AwaitingApproval(RuntimeError):
     """Fetched visuals are waiting for `reel approve` before the edit can be planned."""
 
 
-def gather_visuals(video_id: str, words, brief, log=print) -> None:
-    """Fetch candidates once per video, then block planning until every candidate is decided."""
+MODES = ("api", "handoff", "rules")
+
+
+def gather_visuals(video_id: str, words, brief, mode: str = "api", log=print) -> None:
+    """Fetch candidates once per video, then block planning until every candidate is decided.
+
+    API mode asks Claude what's needed; handoff mode only uses a needs.json Claude Code wrote.
+    """
     if not (config.WORK / video_id / "candidates" / "candidates.json").exists():
+        if mode == "handoff" and not (config.WORK / video_id / "needs.json").exists():
+            return  # nothing requested (yet); the handoff request offers it
         try:
-            wanted = needs_mod.plan_needs(video_id, words, brief)
+            wanted = needs_mod.plan_needs(video_id, words, brief)  # reads needs.json when present
         except claude.ClaudeUnavailable as e:
             log(f"  ! visual needs skipped: {e}")
             return
@@ -43,35 +52,47 @@ def gather_visuals(video_id: str, words, brief, log=print) -> None:
     waiting = candidates.pending(video_id)
     if waiting:
         raise AwaitingApproval(
-            f"{len(waiting)} fetched visual(s) need review: `reel candidates {video_id}`, "
-            f"then `reel approve {video_id} <numbers>` (or `--none`), then re-run `reel plan {video_id}`.")
+            f"{len(waiting)} fetched visual(s) need review: `reel candidates {video_id}`, then "
+            f"`reel approve {video_id} <numbers> --{mode}` (or `--none`), then `reel plan {video_id} --{mode}`.")
 
 
 def build_custom_graphics(video_id: str, words, decisions: planner.Decisions, duration: float,
-                          log=print) -> dict[int, str]:
-    """Run the graphics agent for each custom pick. Failures become a text pop-up of the card title."""
+                          mode: str = "api", log=print) -> dict[int, str]:
+    """Custom picks → components: the API agent builds them, or in handoff mode Claude Code already wrote them.
+
+    Any pick left without a usable component becomes a text pop-up of its card title.
+    """
     from . import graphics_agent
 
-    built: dict[int, str] = {}
+    built = handoff.custom_components(video_id, decisions, log=log) if mode == "handoff" else {}
     for idx, pick in enumerate(decisions.graphics):
-        if pick.template != "custom":
+        if pick.template != "custom" or idx in built:
             continue
-        provisional = planner.graphic_from_pick(pick, words, duration, component="pending")
-        if not provisional:
-            continue
-        log(f"• graphics agent: {pick.title or pick.description[:40]}")
-        key = graphics_agent.build(video_id, idx, pick.description, provisional.spec,
-                                   provisional.start, provisional.end, log=log)
-        if key:
-            built[idx] = key
-        elif pick.title:
+        if mode == "api":
+            provisional = planner.graphic_from_pick(pick, words, duration, component="pending")
+            if not provisional:
+                continue
+            log(f"• graphics agent: {pick.title or pick.description[:40]}")
+            key = graphics_agent.build(video_id, idx, pick.description, provisional.spec,
+                                       provisional.start, provisional.end, log=log)
+            if key:
+                built[idx] = key
+                continue
+        if pick.title:
             decisions.popups.append(planner.PopUpPick(kind="text", content=pick.title, from_word=pick.from_word,
                                                       to_word=pick.to_word, position="top"))
     return built
 
 
-def plan(raw: Path, notes: str | None = None, use_claude: bool = True, log=print) -> Path:
+def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print) -> Path:
+    """mode: "api" (Claude API decides), "handoff" (Claude Code decides), "rules" (no AI).
+
+    Defaults to config.yaml `planning_mode`.
+    """
     cfg = config.load()
+    mode = mode or cfg.get("planning_mode", "api")
+    if mode not in MODES:
+        raise ValueError(f"planning mode must be one of {MODES}, got {mode!r}")
     log(f"• ingest {raw.name}")
     ing = ingest(raw)
     briefs.set_status(ing.video_id, "filmed")
@@ -91,12 +112,21 @@ def plan(raw: Path, notes: str | None = None, use_claude: bool = True, log=print
     if not words:
         raise RuntimeError("No speech detected; nothing to plan")
 
-    if use_claude:
-        gather_visuals(ing.video_id, words, brief, log=log)
+    handoff.save_words(ing.video_id, words)
+    if mode != "rules":
+        gather_visuals(ing.video_id, words, brief, mode=mode, log=log)
 
     assets = library.load_index()
     decisions = None
-    if use_claude:
+    if mode == "handoff":
+        decisions = handoff.read_decisions(ing.video_id, words)
+        if decisions is None:
+            handoff.write_request(ing.video_id, words, assets, brief, notes)
+            raise AwaitingHandoff(
+                f"Request written to work/{ing.video_id}/handoff.md. In Claude Code run `/reel-handoff "
+                f"{ing.video_id}`, then re-run `reel plan {ing.video_id} --handoff`.")
+        log("• using Claude Code's decisions (handoff)")
+    elif mode == "api":
         log("• planning edit with Claude")
         try:
             decisions = planner.claude_decisions(words, assets, brief, notes)
@@ -105,12 +135,12 @@ def plan(raw: Path, notes: str | None = None, use_claude: bool = True, log=print
     if decisions is None:
         decisions = planner.rule_decisions(words, assets, brief)
 
-    custom = build_custom_graphics(ing.video_id, words, decisions, kept, log=log)
+    custom = build_custom_graphics(ing.video_id, words, decisions, kept, mode=mode, log=log)
     edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom)
     path = config.work_dir(ing.video_id) / "edl.json"
     path.write_text(edl.model_dump_json(indent=1))
     briefs.set_status(ing.video_id, "planned")
-    log(f"• {len(edl.broll)} b-roll, {len(edl.popups)} pop-ups, {len(edl.sfx)} sfx → {path.relative_to(config.ROOT)}")
+    log(f"• {len(edl.graphics)} graphics, {len(edl.broll)} b-roll, {len(edl.popups)} pop-ups, {len(edl.sfx)} sfx → {path.relative_to(config.ROOT)}")
     return path
 
 

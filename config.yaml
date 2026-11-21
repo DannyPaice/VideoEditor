@@ -8,6 +8,10 @@ channel:
 
 format: clean-bold-v1        # folder under render/src/formats/
 
+# Who makes the edit decisions: api (Claude API, automatic, costs credits) | handoff (Claude Code
+# writes them, uses your subscription) | rules (no AI). Override per command with --api/--handoff/--rules.
+planning_mode: api
+
 output:
   width: 1080
   height: 1920

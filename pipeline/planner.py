@@ -106,8 +106,9 @@ def _word_line(words: list[Word]) -> str:
     return " ".join(f"[{i}]{w.text}" for i, w in enumerate(words))
 
 
-def claude_decisions(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None,
-                     notes: str | None) -> Decisions:
+def build_prompt(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None,
+                 notes: str | None) -> str:
+    """The planning request. Shared by API mode and handoff mode so both decide from identical input."""
     cfg = config.load()
     prompt = f"""Transcript ({len(words)} words, {words[-1].end:.1f}s):
 {_word_line(words)}
@@ -121,7 +122,12 @@ Channel tone: {cfg['channel']['tone']}"""
         prompt += f"\n\nCreator's brief (guidance only; the transcript is what was actually said):\n{brief.as_prompt()}"
     if notes:
         prompt += f"\n\nRevision notes from the creator (follow these): {notes}"
-    return claude.ask(prompt, Decisions, system=SYSTEM, effort="high")
+    return prompt
+
+
+def claude_decisions(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None,
+                     notes: str | None) -> Decisions:
+    return claude.ask(build_prompt(words, assets, brief, notes), Decisions, system=SYSTEM, effort="high")
 
 
 def rule_decisions(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None) -> Decisions:
