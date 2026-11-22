@@ -3,7 +3,7 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { Highlight, themes } from "prism-react-renderer";
 import type { CodeSpec } from "../edl.types";
 import { codeState } from "./logic";
-import { theme, useTime } from "./primitives";
+import { theme, useFormatTheme, useTime } from "./primitives";
 
 // Code is HTML, not SVG (wrapping and monospace metrics are far easier), so it builds its own card
 // with the same geometry as GraphicCard.
@@ -11,17 +11,19 @@ export const CodeGraphic: React.FC<{ spec: CodeSpec; offset: number; len: number
   const { t } = useTime(offset);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const fmt = useFormatTheme();
   const g = theme.graphics;
   const lines = spec.code.replace(/\t/g, "    ").split("\n");
   const s = codeState(lines, spec.ops, t);
-  const inP = spring({ frame, fps, config: { damping: 18, stiffness: 180 } });
-  const out = interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const animate = fmt.motion.transitions;
+  const inP = animate ? spring({ frame, fps, config: { damping: 18, stiffness: 180 } }) : 1;
+  const out = animate ? interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   const longest = Math.max(...lines.map((l) => l.length), 20);
-  // ~0.6em per monospace char; leave room for the line-number gutter.
-  const fontSize = Math.max(20, Math.min(40, 1250 / longest, 640 / lines.length));
+  // ~0.6em per monospace char; leave room for the line-number gutter. Lines must fit the card's height.
+  const fontSize = Math.max(20, Math.min(40, 1250 / longest, (1280 * fmt.layout.topCard) / lines.length));
 
   return (
-    <AbsoluteFill style={{ padding: theme.broll.splitMargin, height: "50%", opacity: out }}>
+    <AbsoluteFill style={{ padding: fmt.broll.splitMargin, height: `${fmt.layout.topCard * 100}%`, opacity: out }}>
       <div style={{ width: "100%", height: "100%", background: g.cardBg, borderRadius: theme.broll.splitRadius,
         boxShadow: "0 20px 60px rgba(0,0,0,.55)", overflow: "hidden", padding: "26px 36px",
         transform: `translateY(${(1 - inP) * -60}px)` }}>

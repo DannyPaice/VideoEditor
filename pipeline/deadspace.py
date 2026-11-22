@@ -85,3 +85,48 @@ def keep_ranges(
         else:
             segs.append(Segment(src_start=round(s, 3), src_end=round(e, 3)))
     return segs
+
+
+MAX_PAUSE = 1.5  # seconds; a longer beat reads as dead air again
+WORD_CLEARANCE = 0.05  # never restore up to the very start of the next (possibly filler) word
+
+
+def _segment_at(t: float, segments: list[Segment]) -> int | None:
+    """Index of the segment that output time `t` falls in."""
+    offset = 0.0
+    for i, s in enumerate(segments):
+        length = s.src_end - s.src_start
+        if offset <= t <= offset + length + 1e-6:
+            return i
+        offset += length
+    return None
+
+
+def add_pauses(segments: list[Segment], raw_words: list[RawWord], words, pauses, duration: float) -> list[tuple[int, float]]:
+    """Restore cut silence after given output words by extending the segment that ends just after them.
+
+    `words` are the output-timeline words the pause indices refer to; `pauses` have `after_word` and `seconds`.
+    Only works where a cut follows the word. The extension never reaches the next spoken word (fillers
+    included), so the set of output words, and every word index, is unchanged. Mutates `segments`;
+    returns (after_word, seconds actually added) for each pause applied.
+    """
+    applied = []
+    # Latest first: extending a segment shifts the output time of everything after it, never before it,
+    # so `words` stays accurate for the pauses still to apply.
+    for p in sorted(pauses, key=lambda p: p.after_word, reverse=True):
+        i = p.after_word
+        if not (0 <= i < len(words) - 1) or p.seconds <= 0:
+            continue
+        k = _segment_at(words[i].end, segments)
+        if k is None or k != _segment_at(words[i].start, segments) or _segment_at(words[i + 1].start, segments) == k:
+            continue  # no cut between this word and the next: nothing to restore
+        seg = segments[k]
+        limit = segments[k + 1].src_start if k + 1 < len(segments) else duration
+        nxt = min((w.start for w in raw_words if w.start >= seg.src_end - 1e-6), default=duration)
+        room = min(limit, nxt - WORD_CLEARANCE) - seg.src_end
+        add = round(min(p.seconds, MAX_PAUSE, room), 3)
+        if add <= 0.01:
+            continue
+        seg.src_end = round(seg.src_end + add, 3)
+        applied.append((i, add))
+    return sorted(applied)

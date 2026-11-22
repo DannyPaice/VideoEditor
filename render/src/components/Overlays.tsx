@@ -11,9 +11,9 @@ const f = (s: number, fps: number) => Math.round(s * fps);
 export const isStill = (p: string) => /\.(png|jpe?g|webp|gif)$/i.test(p);
 
 // Slow push-in with a drift whose direction alternates per clip, so stills don't feel frozen.
-const KenBurns: React.FC<{ src: string; len: number; index: number }> = ({ src, len, index }) => {
+const KenBurns: React.FC<{ src: string; len: number; index: number; still?: boolean }> = ({ src, len, index, still }) => {
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [0, Math.max(1, len)], [0, 1], { extrapolateRight: "clamp" });
+  const p = still ? 0 : interpolate(frame, [0, Math.max(1, len)], [0, 1], { extrapolateRight: "clamp" });
   const dir = index % 2 === 0 ? 1 : -1;
   return (
     <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover",
@@ -24,17 +24,18 @@ const KenBurns: React.FC<{ src: string; len: number; index: number }> = ({ src, 
 const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }> = ({ b, theme, len, index }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const inP = spring({ frame, fps, config: { damping: 18, stiffness: 180 } });
-  const out = interpolate(frame, [len - 4, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const animate = theme.motion.transitions;
+  const inP = animate ? spring({ frame, fps, config: { damping: 18, stiffness: 180 } }) : 1;
+  const out = animate ? interpolate(frame, [len - 4, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   const video = isStill(b.asset) ? (
-    <KenBurns src={lib(b.asset)} len={len} index={index} />
+    <KenBurns src={lib(b.asset)} len={len} index={index} still={!animate} />
   ) : (
     <OffthreadVideo muted src={lib(b.asset)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
   );
   if (b.mode === "split") {
     const m = theme.broll.splitMargin;
     return (
-      <AbsoluteFill style={{ padding: m, height: "50%", opacity: out }}>
+      <AbsoluteFill style={{ padding: m, height: `${theme.layout.topCard * 100}%`, opacity: out }}>
         <div style={{ width: "100%", height: "100%", borderRadius: theme.broll.splitRadius, overflow: "hidden",
           transform: `translateY(${(1 - inP) * -60}px)`, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
           {video}
@@ -64,8 +65,9 @@ export const BRollLayer: React.FC<{ items: BRoll[]; theme: Theme }> = ({ items, 
 const PopUpCard: React.FC<{ p: PopUp; theme: Theme; len: number }> = ({ p, theme, len }) => {
   const frame = useCurrentFrame();
   const { fps, height } = useVideoConfig();
-  const pop = spring({ frame, fps, config: { damping: 10, stiffness: 260, mass: 0.6 } });
-  const out = interpolate(frame, [len - 5, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const animate = theme.motion.transitions;
+  const pop = animate ? spring({ frame, fps, config: { damping: 10, stiffness: 260, mass: 0.6 } }) : 1;
+  const out = animate ? interpolate(frame, [len - 5, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   const top = { top: 0.14, center: 0.4, bottom: 0.52 }[p.position ?? "top"] * height;
   const s = theme.popup;
   let body: React.ReactNode;
@@ -117,8 +119,9 @@ export const Hook: React.FC<{ text: string; theme: Theme }> = ({ text, theme }) 
   const { fps, height } = useVideoConfig();
   const len = theme.hook.seconds * fps;
   if (!text || frame >= len) return null;
-  const inP = spring({ frame, fps, config: { damping: 14 } });
-  const out = interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp" });
+  const animate = theme.motion.transitions;
+  const inP = animate ? spring({ frame, fps, config: { damping: 14 } }) : 1;
+  const out = animate ? interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp" }) : 1;
   return (
     <AbsoluteFill style={{ top: height * 0.1, height: "auto", alignItems: "center", padding: "0 60px" }}>
       <div style={{ background: theme.hook.background, color: theme.hook.color, fontFamily: theme.font,

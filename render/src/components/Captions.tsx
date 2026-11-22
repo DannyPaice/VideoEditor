@@ -33,7 +33,9 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, the
   });
   if (idx < 0) return null;
   const chunk = chunks[idx];
-  const enter = spring({ frame: frame - Math.round(chunk[0].start * fps), fps, config: { damping: 14, stiffness: 220 } });
+  const enter = theme.motion.transitions
+    ? spring({ frame: frame - Math.round(chunk[0].start * fps), fps, config: { damping: 14, stiffness: 220 } })
+    : 1;
 
   return (
     <AbsoluteFill style={{ top: height * c.top, height: "auto", alignItems: "center" }}>
@@ -54,7 +56,8 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, the
                 color,
                 WebkitTextStroke: `${c.stroke}px black`,
                 paintOrder: "stroke fill",
-                transform: w.emphasis && active ? "scale(1.12)" : undefined,
+                // The scale pop is a transition too; it also eats the gap next to long words.
+                transform: w.emphasis && active && theme.motion.transitions ? "scale(1.12)" : undefined,
                 display: "inline-block",
               }}
             >

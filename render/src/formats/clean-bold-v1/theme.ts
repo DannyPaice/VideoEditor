@@ -9,6 +9,15 @@ const { fontFamily: monoFamily } = loadMono("normal", { weights: ["500", "700"],
 
 export const theme = {
   font: fontFamily,
+  motion: {
+    transitions: true, // spring/fade entrances and exits on captions, b-roll, pop-ups, hook and graphic cards
+  },
+  layout: {
+    topCard: 0.5, // fraction of the frame height used by graphic cards and split-mode b-roll
+    faceY: 0.5, // vertical zoom anchor (fraction of height) for deliberate punch-ins on the speaker
+    // Flow-diagram geometry in the card's 1000-wide viewBox. viewH should match the card's aspect.
+    flow: { viewH: 700, nodeW: 240, nodeH: 96, maxFont: 38, wrapLabels: false },
+  },
   captions: {
     top: 0.66, // fraction of height; clear of the Reels UI at the bottom
     fontSize: 78,

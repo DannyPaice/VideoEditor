@@ -1,3 +1,5 @@
+import pytest
+
 from pipeline.deadspace import keep_ranges, speech_words
 from pipeline.timeline import RawWord
 
@@ -56,3 +58,48 @@ def test_word_start_inside_silence_moves_to_speech():
     from pipeline.deadspace import clamp_to_silences
     out = clamp_to_silences([w("so", 0.5, 1.6)], [(0.0, 1.2)])
     assert (out[0].start, out[0].end) == (1.2, 1.6)
+
+
+# ---- pauses ----
+
+from pipeline.deadspace import add_pauses  # noqa: E402
+from pipeline.planner import PausePick  # noqa: E402
+from pipeline.timeline import remap_words  # noqa: E402
+
+
+def _cut(raw, duration=6.0, fillers=()):
+    segs = keep_ranges(raw, duration, min_gap_ms=350, pad_ms=100, filler_words=list(fillers))
+    return segs, remap_words(raw, segs)
+
+
+def test_pause_restores_cut_silence_and_keeps_words():
+    raw = [w("ten", 0.5, 0.9), w("minutes.", 0.95, 1.3), w("tip", 3.0, 3.3), w("one", 3.35, 3.6)]
+    segs, words = _cut(raw)
+    added = add_pauses(segs, raw, words, [PausePick(after_word=1, seconds=0.5)], 6.0)
+    assert added == [(1, 0.5)]
+    assert segs[0].src_end == 1.9  # 1.4 (padded) + 0.5
+    after = remap_words(raw, segs)
+    assert [x.text for x in after] == [x.text for x in words]
+    assert after[2].start - after[1].end == pytest.approx(words[2].start - words[1].end + 0.5)
+
+
+def test_pause_never_reaches_the_next_word_or_a_filler():
+    raw = [w("done.", 0.5, 0.9), w("um", 1.6, 1.8), w("next", 3.0, 3.3)]
+    segs, words = _cut(raw, fillers=["um"])
+    add_pauses(segs, raw, words, [PausePick(after_word=0, seconds=1.0)], 6.0)
+    assert segs[0].src_end <= 1.6 - 0.05 + 1e-9  # stops before the cut filler
+    assert [x.text for x in remap_words(raw, segs)] == ["done.", "next"]
+
+
+def test_pause_without_a_cut_is_skipped():
+    raw = [w("a", 1.0, 1.2), w("b", 1.4, 1.6)]
+    segs, words = _cut(raw, duration=3.0)
+    assert add_pauses(segs, raw, words, [PausePick(after_word=0, seconds=0.5)], 3.0) == []
+
+
+def test_multiple_pauses_apply_to_the_right_cuts():
+    raw = [w("a", 0.5, 0.8), w("b", 2.0, 2.3), w("c", 4.0, 4.3)]
+    segs, words = _cut(raw)
+    added = add_pauses(segs, raw, words, [PausePick(after_word=0, seconds=0.4), PausePick(after_word=1, seconds=0.3)], 6.0)
+    assert added == [(0, 0.4), (1, 0.3)]
+    assert (segs[0].src_end, segs[1].src_end) == (1.3, 2.7)

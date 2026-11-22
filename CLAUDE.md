@@ -44,6 +44,8 @@ Two halves joined by one JSON contract, the **EDL** (`pipeline/edl.py`, Pydantic
 - **Briefs** pair with footage by filename: `briefs/<id>.brief.md` ↔ `inbox/<id>.mp4`. Brief is guidance; the transcript is the source of truth.
 - **Media for Remotion** must live under `render/public/` (`staticFile`). `ingest.publish_to_render` hardlinks masters to `render/public/media/` and library assets to `render/public/library/`; EDL paths are relative to those.
 - **Formats** (`render/src/formats/<name>/`, registered in `formats/index.ts`) are versioned. All visual constants live in the format's `theme.ts`. Don't restyle an existing format in place; copy to a new version so old EDLs re-render identically. `config.yaml` `format:` selects the one used for new plans.
+- **Zooms and pauses**: decisions may include `zooms` (instant face-anchored punch-ins → `EDL.zooms`, rendered by `Speaker`) and `pauses` (restore cut silence after a word; `deadspace.add_pauses` extends a segment but never reaches the next raw word, so word indices are unchanged; applied in `steps.apply_pauses` before any overlay is timed). `edit.alternate_cut_zoom` toggles the old punch-in on every other cut.
+- **Format motion/geometry**: shared components read `theme.motion.transitions` and `theme.layout` (card height, face anchor, flow geometry). Graphics get the active format's theme through the `FormatTheme` context (provided by `GraphicsLayer`); `theme` exported from `primitives` is only the shared palette. `clean-bold-v2` = hard cuts, top-third card.
 - Tunables (deadspace thresholds, Whisper model, Claude model, overlay limits, loudness, image-gen model/style) are in `config.yaml`, not code.
 
 ### Planning modes (`config.yaml` `planning_mode`, overridden by `--api`/`--handoff`/`--rules`)

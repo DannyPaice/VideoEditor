@@ -6,6 +6,8 @@ import { ArrayGraphic } from "./ArrayGraphic";
 import { BstGraphic } from "./BstGraphic";
 import { CodeGraphic } from "./CodeGraphic";
 import { FlowGraphic } from "./FlowGraphic";
+import { FormatTheme, theme as defaultTheme } from "./primitives";
+import type { Theme } from "../formats/clean-bold-v1/theme";
 
 /** Props every graphic receives. `offset` = graphic start (s); ops/beats are absolute output times. */
 export type GraphicProps<S> = { spec: S; offset: number; len: number };
@@ -24,10 +26,10 @@ const GraphicSwitch: React.FC<{ g: Graphic; len: number }> = ({ g, len }) => {
   }
 };
 
-export const GraphicsLayer: React.FC<{ items: Graphic[] }> = ({ items }) => {
+export const GraphicsLayer: React.FC<{ items: Graphic[]; theme?: Theme }> = ({ items, theme }) => {
   const { fps } = useVideoConfig();
   return (
-    <>
+    <FormatTheme.Provider value={theme ?? defaultTheme}>
       {items.map((g, i) => {
         const from = Math.round(g.start * fps);
         const len = Math.round(g.end * fps) - from;
@@ -37,6 +39,6 @@ export const GraphicsLayer: React.FC<{ items: Graphic[] }> = ({ items }) => {
           </Sequence>
         ) : null;
       })}
-    </>
+    </FormatTheme.Provider>
   );
 };

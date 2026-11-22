@@ -151,6 +151,14 @@ class Music(BaseModel):
     volume: float = Field(0.12, ge=0, le=1)
 
 
+class Zoom(BaseModel):
+    """Deliberate instant punch-in on the speaker for a key line (multiplies any Segment.zoom)."""
+
+    start: float
+    end: float
+    scale: float = Field(1.1, ge=1.0, le=1.25)
+
+
 class EDL(BaseModel):
     schema_version: int = SCHEMA_VERSION
     video_id: str
@@ -167,11 +175,12 @@ class EDL(BaseModel):
     popups: list[PopUp] = []
     sfx: list[SoundEffect] = []
     graphics: list[Graphic] = []
+    zooms: list[Zoom] = []
     music: Music | None = None
 
     @model_validator(mode="after")
     def _check_bounds(self) -> EDL:
-        for item in [*self.broll, *self.popups, *self.graphics]:
+        for item in [*self.broll, *self.popups, *self.graphics, *self.zooms]:
             if not (0 <= item.start < item.end <= self.duration + 0.05):
                 raise ValueError(f"{type(item).__name__} {item.start}-{item.end} outside 0-{self.duration}")
         for s in self.sfx:

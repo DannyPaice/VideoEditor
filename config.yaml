@@ -6,35 +6,38 @@ channel:
   tone: "direct, energetic, no fluff"
   default_cta: "Follow for more"
 
-format: clean-bold-v1        # folder under render/src/formats/
+format: clean-bold-v2 # folder under render/src/formats/ (v2: hard cuts, top-third card, face-anchored zooms)
 
 # Who makes the edit decisions: api (Claude API, automatic, costs credits) | handoff (Claude Code
 # writes them, uses your subscription) | rules (no AI). Override per command with --api/--handoff/--rules.
-planning_mode: api
+planning_mode: handoff
 
 output:
   width: 1080
   height: 1920
   fps: 30
-  preview_scale: 0.5         # 540x960 previews
+  preview_scale: 0.5 # 540x960 previews
   loudness_lufs: -14
 
 deadspace:
-  min_gap_ms: 350            # silences longer than this are removed
-  pad_ms: 120                # breathing room kept either side of speech
+  min_gap_ms: 350 # silences longer than this are removed
+  pad_ms: 120 # breathing room kept either side of speech
   filler_words: [um, uh, erm, ah, hmm, uhh, umm]
-  drop_repeated_words: true  # "the the" -> "the"
+  drop_repeated_words: true # "the the" -> "the"
+
+edit:
+  alternate_cut_zoom: false # true: punch in on every other cut; false: only the planner's deliberate zooms
 
 transcription:
   model: mlx-community/whisper-large-v3-turbo
   language: en
 
 claude:
-  model: claude-opus-5-5   # swap to claude-sonnet-5-5 to roughly halve API cost
-  max_broll: 6               # upper bound per reel; planner may use fewer
+  model: claude-opus-5-5 # swap to claude-sonnet-5-5 to roughly halve API cost
+  max_broll: 6 # upper bound per reel; planner may use fewer
   max_popups: 4
-  max_graphics: 2
+  max_graphics: 4
 
-image_gen:                   # AI-generated images (needs GEMINI_API_KEY in .env)
+image_gen: # AI-generated images (needs GEMINI_API_KEY in .env)
   model: gemini-nano-banana-2.1
   style: "clean flat vector illustration, dark charcoal background, bright yellow #FFE14D and green #4DFF88 accents, no text"

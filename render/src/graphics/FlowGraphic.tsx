@@ -1,19 +1,31 @@
 import React from "react";
 import type { FlowSpec } from "../edl.types";
 import { flowState, layoutFlow, SEARCH_STEP } from "./logic";
-import { Box, Edge, GraphicCard, Label, springAt, theme, useTime, VIEW } from "./primitives";
+import { Box, Edge, GraphicCard, Label, springAt, theme, useFormatTheme, useTime, VIEW, wrapLabel } from "./primitives";
 
 const TRAVERSE_STEP = SEARCH_STEP * 1.6;
 
 export const FlowGraphic: React.FC<{ spec: FlowSpec; offset: number; len: number }> = ({ spec, offset, len }) => {
   const { t, fps } = useTime(offset);
   const g = theme.graphics;
-  const pos = layoutFlow(spec.nodes, spec.edges, VIEW.w, VIEW.h);
+  const fmt = useFormatTheme();
+  const fl = fmt.layout.flow;
+  const pos = layoutFlow(spec.nodes, spec.edges, VIEW.w, fl.viewH);
   const s = flowState(spec.nodes, spec.ops, t);
-  const nodeW = Math.min(240, (VIEW.w / Math.max(1, new Set([...pos.values()].map((p) => p.x)).size)) * 0.78);
-  const nodeH = 96;
+  const nodeW = Math.min(fl.nodeW, (VIEW.w / Math.max(1, new Set([...pos.values()].map((p) => p.x)).size)) * 0.78);
+  const nodeH = fl.nodeH;
+  // Two-line labels let the text be large; size it so the longest line fits the box (~0.66em per char).
+  const labelLines = (label: string) => (fl.wrapLabels ? wrapLabel(label, 9) : [label]);
+  const longestLine = Math.max(1, ...spec.nodes.flatMap((n) => labelLines(n.label).map((l) => l.length)));
+  const nodeFont = fl.wrapLabels ? Math.min(fl.maxFont, (nodeW * 0.88) / (longestLine * 0.66)) : Math.min(fl.maxFont, nodeW / 6);
   const shown = (id: string) => s.visible.has(id);
-  const appear = (id: string) => (s.revealAt.has(id) ? springAt(t, s.revealAt.get(id)!, fps) : 1);
+  // Without transitions, revealed nodes (and their arrows) just appear: no scale-in or draw-on.
+  const instant = !fmt.motion.transitions;
+  const appear = (id: string) => {
+    const at = s.revealAt.get(id);
+    if (at === undefined || instant) return 1;
+    return springAt(t, at, fps);
+  };
 
   // Traverse: which hop the packet is on and how far along it.
   let hop = -1, hopP = 0;
@@ -33,7 +45,7 @@ export const FlowGraphic: React.FC<{ spec: FlowSpec; offset: number; len: number
   };
 
   return (
-    <GraphicCard title={spec.title} len={len}>
+    <GraphicCard title={spec.title} len={len} viewH={fl.viewH}>
       {spec.edges.map((e, i) => {
         const a = pos.get(e.source), b = pos.get(e.target);
         if (!a || !b || !shown(e.source) || !shown(e.target)) return null;
@@ -49,11 +61,11 @@ export const FlowGraphic: React.FC<{ spec: FlowSpec; offset: number; len: number
       {spec.nodes.map((n) => {
         if (!shown(n.id)) return null;
         const p = pos.get(n.id)!;
-        const pulse = s.pulses.has(n.id) ? 1 + 0.15 * Math.sin(Math.min(1, (t - s.pulses.get(n.id)!) / 0.4) * Math.PI) : 1;
+        const pulse = s.pulses.has(n.id) && !instant ? 1 + 0.15 * Math.sin(Math.min(1, (t - s.pulses.get(n.id)!) / 0.4) * Math.PI) : 1;
         const lit = visited.has(n.id);
         const accent = g.kinds[n.kind ?? "plain"];
         return (
-          <Box key={n.id} x={p.x} y={p.y} w={nodeW} h={nodeH} label={n.label} fontSize={Math.min(38, nodeW / 6)}
+          <Box key={n.id} x={p.x} y={p.y} w={nodeW} h={nodeH} label={n.label} lines={labelLines(n.label)} fontSize={nodeFont}
             fill={lit ? g.active : g.node} color={lit ? g.activeText : g.nodeText} stroke={accent}
             scale={appear(n.id) * pulse} opacity={appear(n.id)} />
         );

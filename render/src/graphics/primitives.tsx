@@ -1,11 +1,16 @@
 // Building blocks for every explainer graphic, catalog and AI-generated alike. Generated
 // components may only import from here (plus react/remotion) so they inherit the format's look.
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { theme } from "../formats/clean-bold-v1/theme";
+import { theme, type Theme } from "../formats/clean-bold-v1/theme";
 
+// `theme` is the shared colour palette (identical across formats). Card geometry and motion come from
+// the active format via FormatTheme, which each format's Reel provides around its GraphicsLayer.
 export { theme };
 export type GraphicTheme = typeof theme.graphics;
+
+export const FormatTheme = createContext<Theme>(theme);
+export const useFormatTheme = () => useContext(FormatTheme);
 
 /** Drawing area inside the card. Graphics draw in this coordinate space; the SVG scales it to fit. */
 export const VIEW = { w: 1000, h: 700 };
@@ -24,14 +29,18 @@ export const springAt = (t: number, at: number, fps: number, stiff = 200) =>
 export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
 /** Top-half card (speaker stays visible below). Same geometry as split-mode b-roll. */
-export const GraphicCard: React.FC<{ title?: string; len: number; children: React.ReactNode }> = ({ title, len, children }) => {
+export const GraphicCard: React.FC<{ title?: string; len: number; viewH?: number; children: React.ReactNode }> = ({
+  title, len, viewH = VIEW.h, children,
+}) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const fmt = useFormatTheme();
   const g = theme.graphics;
-  const inP = spring({ frame, fps, config: { damping: 18, stiffness: 180 } });
-  const out = interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const animate = fmt.motion.transitions;
+  const inP = animate ? spring({ frame, fps, config: { damping: 18, stiffness: 180 } }) : 1;
+  const out = animate ? interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   return (
-    <AbsoluteFill style={{ padding: theme.broll.splitMargin, height: "50%", opacity: out }}>
+    <AbsoluteFill style={{ padding: fmt.broll.splitMargin, height: `${fmt.layout.topCard * 100}%`, opacity: out }}>
       <div style={{
         width: "100%", height: "100%", background: g.cardBg, borderRadius: theme.broll.splitRadius,
         boxShadow: "0 20px 60px rgba(0,0,0,.55)", display: "flex", flexDirection: "column", overflow: "hidden",
@@ -41,7 +50,7 @@ export const GraphicCard: React.FC<{ title?: string; len: number; children: Reac
           <div style={{ fontFamily: theme.font, fontWeight: 900, fontSize: 44, color: g.title, textTransform: "uppercase",
             padding: "26px 36px 0", letterSpacing: 1 }}>{title}</div>
         ) : null}
-        <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} preserveAspectRatio="xMidYMid meet" style={{ flex: 1, width: "100%" }}>
+        <svg viewBox={`0 0 ${VIEW.w} ${viewH}`} preserveAspectRatio="xMidYMid meet" style={{ flex: 1, width: "100%" }}>
           {children}
         </svg>
       </div>
@@ -87,16 +96,33 @@ export const Edge: React.FC<{
 export const Box: React.FC<{
   x: number; y: number; w: number; h: number; label: string | number; fill?: string; color?: string;
   stroke?: string; fontSize?: number; opacity?: number; scale?: number; radius?: number;
-}> = ({ x, y, w, h, label, fill, color, stroke, fontSize = 44, opacity = 1, scale = 1, radius = 16 }) => {
+  lines?: string[]; // multi-line label (overrides `label`), centred vertically
+}> = ({ x, y, w, h, label, fill, color, stroke, fontSize = 44, opacity = 1, scale = 1, radius = 16, lines }) => {
   const g = theme.graphics;
+  const rows = lines && lines.length > 1 ? lines : null;
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`} opacity={opacity}>
       <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={radius} fill={fill ?? g.node}
         stroke={stroke ?? g.nodeStroke} strokeWidth={5} />
       <text textAnchor="middle" dominantBaseline="central" fontFamily={theme.font} fontWeight={900}
-        fontSize={fontSize} fill={color ?? g.nodeText}>{label}</text>
+        fontSize={fontSize} fill={color ?? g.nodeText}>
+        {rows
+          ? rows.map((r, i) => (
+              <tspan key={i} x={0} y={(i - (rows.length - 1) / 2) * fontSize * 1.1}>{r}</tspan>
+            ))
+          : label}
+      </text>
     </g>
   );
+};
+
+/** Split a label into at most two balanced lines at a space (for narrow boxes). */
+export const wrapLabel = (label: string, maxChars: number): string[] => {
+  if (label.length <= maxChars || !label.includes(" ")) return [label];
+  const mid = label.length / 2;
+  let best = -1;
+  for (let i = 0; i < label.length; i++) if (label[i] === " " && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return [label.slice(0, best), label.slice(best + 1)];
 };
 
 export const Label: React.FC<{ x: number; y: number; text: string; color?: string; size?: number }> = ({

@@ -1,6 +1,8 @@
 import React from "react";
-import { AbsoluteFill, OffthreadVideo, Sequence, staticFile, useCurrentFrame } from "remotion";
-import type { Segment } from "../edl.types";
+import { AbsoluteFill, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import type { EDL, Segment } from "../edl.types";
+
+type Zooms = NonNullable<EDL["zooms"]>;
 
 // Frame where each segment starts on the output timeline. Rounding the running total (not each
 // length) keeps audio and captions from drifting over many cuts.
@@ -12,6 +14,9 @@ export const segmentFrames = (segments: Segment[], fps: number) => {
     return { seg: s, from, to: Math.round(t * fps) };
   });
 };
+
+/** Scale of the deliberate punch-in active at output time `t` (instant in and out). */
+export const zoomAt = (zooms: Zooms, t: number) => zooms.find((z) => t >= z.start && t < z.end)?.scale ?? 1;
 
 const Clip: React.FC<{ src: string; seg: Segment; fps: number; length: number }> = ({ src, seg, fps, length }) => {
   const frame = useCurrentFrame();
@@ -30,14 +35,23 @@ const Clip: React.FC<{ src: string; seg: Segment; fps: number; length: number }>
   );
 };
 
-export const Speaker: React.FC<{ src: string; segments: Segment[]; fps: number }> = ({ src, segments, fps }) => (
-  <AbsoluteFill style={{ backgroundColor: "black" }}>
-    {segmentFrames(segments, fps).map(({ seg, from, to }, i) =>
-      to > from ? (
-        <Sequence key={i} from={from} durationInFrames={to - from}>
-          <Clip src={src} seg={seg} fps={fps} length={to - from} />
-        </Sequence>
-      ) : null,
-    )}
-  </AbsoluteFill>
-);
+export const Speaker: React.FC<{ src: string; segments: Segment[]; fps: number; zooms?: Zooms; faceY?: number }> = ({
+  src, segments, fps, zooms = [], faceY = 0.5,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps: vfps } = useVideoConfig();
+  const scale = zoomAt(zooms, frame / vfps);
+  return (
+    <AbsoluteFill style={{ backgroundColor: "black", overflow: "hidden" }}>
+      <AbsoluteFill style={{ transform: `scale(${scale})`, transformOrigin: `50% ${faceY * 100}%` }}>
+        {segmentFrames(segments, fps).map(({ seg, from, to }, i) =>
+          to > from ? (
+            <Sequence key={i} from={from} durationInFrames={to - from}>
+              <Clip src={src} seg={seg} fps={fps} length={to - from} />
+            </Sequence>
+          ) : null,
+        )}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};

@@ -84,6 +84,30 @@ def build_custom_graphics(video_id: str, words, decisions: planner.Decisions, du
     return built
 
 
+def apply_pauses(video_id: str, segments, raw_words, words, decisions: planner.Decisions, duration: float,
+                 log=print):
+    """Restore the requested beats of cut silence. Returns the re-timed words and new output duration.
+
+    Word indices are unchanged, so every decision still points at the same words; only their times move.
+    """
+    before = [s.model_copy() for s in segments]
+    added = deadspace.add_pauses(segments, raw_words, words, decisions.pauses, duration)
+    retimed = remap_words(raw_words, segments)
+    if len(retimed) != len(words):  # can't happen by construction; never misapply indices if it does
+        segments[:] = before
+        log("  ! pauses skipped: they would change the word list")
+        return words, sum(s.src_end - s.src_start for s in segments)
+    for i, w in enumerate(words):
+        retimed[i].emphasis = w.emphasis
+    handoff.save_words(video_id, retimed)  # graphic-check should see the final timing
+    if added:
+        log("• pauses: " + ", ".join(f"+{s:.2f}s after [{i}] {words[i].text}" for i, s in added))
+    skipped = len(decisions.pauses) - len(added)
+    if skipped:
+        log(f"  ! {skipped} pause(s) skipped (no cut after that word, or no silence to restore)")
+    return retimed, sum(s.src_end - s.src_start for s in segments)
+
+
 def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print) -> Path:
     """mode: "api" (Claude API decides), "handoff" (Claude Code decides), "rules" (no AI).
 
@@ -103,9 +127,10 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print
     log("• transcribe")
     raw_words = deadspace.clamp_to_silences(transcribe(ing.wav), deadspace.detect_silences(ing.wav))
     segments = deadspace.keep_ranges(raw_words, ing.duration, **cfg["deadspace"])
-    # Alternate punch-in on every cut so jump cuts read as intentional.
-    for i, s in enumerate(segments):
-        s.zoom = 1.0 if i % 2 == 0 else 1.12
+    # Alternate punch-in on every cut so jump cuts read as intentional (off when zooms are placed deliberately).
+    if cfg.get("edit", {}).get("alternate_cut_zoom", True):
+        for i, s in enumerate(segments):
+            s.zoom = 1.0 if i % 2 == 0 else 1.12
     words = remap_words(raw_words, segments)
     kept = sum(s.src_end - s.src_start for s in segments)
     log(f"• deadspace: {ing.duration:.1f}s → {kept:.1f}s across {len(segments)} segments")
@@ -135,12 +160,16 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print
     if decisions is None:
         decisions = planner.rule_decisions(words, assets, brief)
 
+    if decisions.pauses:
+        words, kept = apply_pauses(ing.video_id, segments, raw_words, words, decisions, ing.duration, log=log)
+
     custom = build_custom_graphics(ing.video_id, words, decisions, kept, mode=mode, log=log)
     edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom)
     path = config.work_dir(ing.video_id) / "edl.json"
     path.write_text(edl.model_dump_json(indent=1))
     briefs.set_status(ing.video_id, "planned")
-    log(f"• {len(edl.graphics)} graphics, {len(edl.broll)} b-roll, {len(edl.popups)} pop-ups, {len(edl.sfx)} sfx → {path.relative_to(config.ROOT)}")
+    log(f"• {len(edl.graphics)} graphics, {len(edl.broll)} b-roll, {len(edl.popups)} pop-ups, {len(edl.sfx)} sfx, "
+        f"{len(edl.zooms)} zooms ({edl.duration:.1f}s) → {path.relative_to(config.ROOT)}")
     return path
 
 

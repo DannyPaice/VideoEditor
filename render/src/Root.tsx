@@ -1,8 +1,9 @@
 import React from "react";
 import { AbsoluteFill, Composition } from "remotion";
 import type { CustomSpec, EDL } from "./edl.types";
-import { formats } from "./formats";
+import { formats, themes } from "./formats";
 import { generated } from "./generated";
+import { FormatTheme, theme as defaultTheme } from "./graphics/primitives";
 
 const Reel: React.FC<{ edl: EDL }> = ({ edl }) => {
   const Format = formats[edl.format];
@@ -16,19 +17,24 @@ const empty: EDL = {
   duration: 1, segments: [], words: [],
 };
 
-type PreviewProps = { component: string; spec: CustomSpec; start: number; end: number; fps: number };
+type PreviewProps = { component: string; spec: CustomSpec; start: number; end: number; fps: number; format?: string };
 
-// The graphics agent's test bench: one generated graphic over a stand-in for the speaker.
-const GeneratedPreview: React.FC<PreviewProps> = ({ component, spec, start, end, fps }) => {
+// The graphics agent's test bench: one generated graphic over a stand-in for the speaker, in the
+// active format's card geometry.
+const GeneratedPreview: React.FC<PreviewProps> = ({ component, spec, start, end, fps, format }) => {
   const C = generated[component];
+  const fmt = themes[format ?? ""] ?? defaultTheme;
   return (
     <AbsoluteFill style={{ background: "linear-gradient(#3a3f47, #23272e)" }}>
-      <AbsoluteFill style={{ top: "55%", alignItems: "center", color: "#8a929c", fontSize: 48, fontFamily: "sans-serif" }}>
+      <AbsoluteFill style={{ top: `${(fmt.layout.topCard + 0.05) * 100}%`, alignItems: "center", color: "#8a929c",
+        fontSize: 48, fontFamily: "sans-serif" }}>
         (speaker visible here)
       </AbsoluteFill>
-      {C ? <C spec={spec} offset={start} len={Math.round((end - start) * fps)} /> : (
-        <AbsoluteFill style={{ color: "red", fontSize: 60, padding: 60 }}>Component "{component}" not registered</AbsoluteFill>
-      )}
+      <FormatTheme.Provider value={fmt}>
+        {C ? <C spec={spec} offset={start} len={Math.round((end - start) * fps)} /> : (
+          <AbsoluteFill style={{ color: "red", fontSize: 60, padding: 60 }}>Component "{component}" not registered</AbsoluteFill>
+        )}
+      </FormatTheme.Provider>
     </AbsoluteFill>
   );
 };

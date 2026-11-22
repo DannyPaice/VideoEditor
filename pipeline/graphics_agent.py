@@ -94,9 +94,11 @@ def typecheck(path: Path) -> list[str]:
 
 
 def render_stills(key: str, spec: CustomSpec, start: float, end: float, times: list[float], tmp: Path) -> list[Path]:
-    fps = config.load()["output"]["fps"]
+    cfg = config.load()
+    fps = cfg["output"]["fps"]
     props = tmp / "preview-props.json"
-    props.write_text(json.dumps({"component": key, "spec": spec.model_dump(), "start": start, "end": end, "fps": fps}))
+    props.write_text(json.dumps({"component": key, "spec": spec.model_dump(), "start": start, "end": end, "fps": fps,
+                                 "format": cfg["format"]}))
     frames = ",".join(str(round((t - start) * fps)) for t in times)
     out = subprocess.run(["node", "scripts/stills.mjs", "GeneratedPreview", str(props), str(tmp), frames, "0.4"],
                          cwd=config.RENDER, capture_output=True, text=True)
@@ -110,7 +112,7 @@ def _source(rel: str) -> str:
 
 
 SYSTEM = """You write one Remotion (React) component that animates an explainer graphic for a tech/coding \
-vertical video. It appears in the TOP HALF of a 1080x1920 frame while the speaker talks in the bottom half.
+vertical video. It appears in a card at the TOP of a 1080x1920 frame while the speaker talks below it.
 
 Hard rules:
 - Export exactly: `export const {name}: GeneratedGraphic = ({{ spec, offset, len }}) => ...`

@@ -605,6 +605,32 @@
    ],
    "title": "Word",
    "type": "object"
+  },
+  "Zoom": {
+   "description": "Deliberate instant punch-in on the speaker for a key line (multiplies any Segment.zoom).",
+   "properties": {
+    "start": {
+     "title": "Start",
+     "type": "number"
+    },
+    "end": {
+     "title": "End",
+     "type": "number"
+    },
+    "scale": {
+     "default": 1.1,
+     "maximum": 1.25,
+     "minimum": 1.0,
+     "title": "Scale",
+     "type": "number"
+    }
+   },
+   "required": [
+    "start",
+    "end"
+   ],
+   "title": "Zoom",
+   "type": "object"
   }
  },
  "properties": {
@@ -692,6 +718,14 @@
     "$ref": "#/$defs/Graphic"
    },
    "title": "Graphics",
+   "type": "array"
+  },
+  "zooms": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Zoom"
+   },
+   "title": "Zooms",
    "type": "array"
   },
   "music": {

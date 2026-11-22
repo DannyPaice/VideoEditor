@@ -94,6 +94,10 @@ export type Title4 = string;
 export type Component = string;
 export type Beats = number[];
 export type Graphics = Graphic[];
+export type Start5 = number;
+export type End4 = number;
+export type Scale = number;
+export type Zooms = Zoom1[];
 export type Asset2 = string;
 export type Volume1 = number;
 
@@ -113,6 +117,7 @@ export interface EDL {
   popups?: Popups;
   sfx?: Sfx;
   graphics?: Graphics;
+  zooms?: Zooms;
   music?: Music | null;
 }
 /**
@@ -233,6 +238,14 @@ export interface CustomSpec {
   title?: Title4;
   component: Component;
   beats?: Beats;
+}
+/**
+ * Deliberate instant punch-in on the speaker for a key line (multiplies any Segment.zoom).
+ */
+export interface Zoom1 {
+  start: Start5;
+  end: End4;
+  scale?: Scale;
 }
 export interface Music {
   asset: Asset2;

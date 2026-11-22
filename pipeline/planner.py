@@ -13,7 +13,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from . import briefs, claude, config, library
-from .edl import EDL, BRoll, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, Segment, SoundEffect, Word
+from .edl import (EDL, BRoll, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, Segment, SoundEffect, Word,
+                  Zoom)
 
 
 class BRollPick(BaseModel):
@@ -64,6 +65,17 @@ class GraphicPick(BaseModel):
     description: str = Field(description="custom only: precisely what to draw and how it animates per beat")
 
 
+class ZoomPick(BaseModel):
+    from_word: int
+    to_word: int
+    scale: float = Field(description="Punch-in scale, 1.08-1.15 for a slight zoom")
+
+
+class PausePick(BaseModel):
+    after_word: int
+    seconds: float = Field(description="Extra beat of silence to restore after this word, 0.3-1.0")
+
+
 class Decisions(BaseModel):
     hook: str = Field(description="On-screen title for the first ~3s, max 8 words")
     emphasis: list[int] = Field(description="Indices of words to highlight in captions")
@@ -72,6 +84,8 @@ class Decisions(BaseModel):
     popups: list[PopUpPick]
     sfx: list[SfxPick]
     music: str = Field(description="music/ asset path, or empty string for none")
+    zooms: list[ZoomPick] = Field(default_factory=list, description="Instant punch-ins on key lines; may be empty")
+    pauses: list[PausePick] = Field(default_factory=list, description="Beats restored after words; may be empty")
 
 
 SYSTEM = """You are the editor for a tech/coding short-form channel. You receive a word-indexed transcript of a \
@@ -86,8 +100,12 @@ use overlays/ assets (logos, screenshots, short reaction or demo clips) as `cont
 - Emphasise ~1 word per sentence: numbers, the key term, or the payoff word.
 - SFX (whoosh/pop/click etc.) only on b-roll or pop-up entrances, and only if a suitable sfx asset exists.
 - Only use asset paths that appear in the library list verbatim. Fewer, well-placed edits beat many.
+- Zooms: an instant slight punch-in (scale 1.08-1.15) on the speaker for a key line, e.g. a tip's headline or \
+the payoff, held for that phrase (1-4s). Only where the speaker is visible (not under full b-roll); a few per reel.
+- Pauses: if a cut lands too fast before a new section (e.g. right before "Tip two"), restore a beat (0.3-1.0s) \
+after the last word of the previous section. Only works where a silence was cut; use sparingly.
 
-Explainer graphics (animated diagram in a top-half card; the speaker stays visible below). Use one only while \
+Explainer graphics (animated diagram in a card at the top; the speaker stays visible below). Use one only while \
 the speaker is explaining a concept that a diagram makes clearer, spanning that whole explanation (typically 4-12s). \
 Every op's at_word is the word where the speaker says that step ("insert EIGHT", "then we SWAP them"):
 - bst: ops insert/search/highlight/remove with `value`. Build the tree with inserts first, then search.
@@ -249,7 +267,19 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
            for s in d.sfx if known.get(s.asset) == "sfx" and 0 <= s.at_word < len(words)]
     music = Music(asset=d.music) if known.get(d.music) == "music" else None
 
+    # Punch-ins sit on the speaker layer, so they only clash with each other (and are pointless under full b-roll).
+    zooms: list[Zoom] = []
+    hidden = [(b.start, b.end) for b in broll if b.mode == "full"]
+    for z in sorted(d.zooms, key=lambda z: z.from_word):
+        span = _span(words, z.from_word, z.to_word)
+        if not span:
+            continue
+        s, e = span[0], min(span[1], duration)
+        if any(s < ze and e > zs for zs, ze in [*((x.start, x.end) for x in zooms), *hidden]):
+            continue
+        zooms.append(Zoom(start=s, end=e, scale=min(max(z.scale, 1.0), 1.25)))
+
     out = cfg["output"]
     return EDL(video_id=video_id, source=source_rel, format=cfg["format"], fps=out["fps"], width=out["width"],
                height=out["height"], duration=duration, hook=d.hook, segments=segments, words=words,
-               broll=broll, popups=popups, sfx=sfx, graphics=graphics, music=music)
+               broll=broll, popups=popups, sfx=sfx, graphics=graphics, zooms=zooms, music=music)

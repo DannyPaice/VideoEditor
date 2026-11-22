@@ -115,3 +115,22 @@ def test_screenshot_broll_is_forced_to_split(monkeypatch):
     ws = words_from("one two three four five six seven eight nine ten eleven twelve")
     d = decisions(broll=[planner.BRollPick(asset=shot.path, from_word=8, to_word=11, mode="full")])
     assert planner.to_edl("t", "m", segs(6.0), ws, d).broll[0].mode == "split"
+
+
+def test_zooms_drop_overlaps_and_full_broll_and_clamp_scale():
+    ws = words_from("one two three four five six seven eight nine ten")
+    d = planner.Decisions(
+        hook="hi", emphasis=[], graphics=[], popups=[], sfx=[], music="",
+        broll=[planner.BRollPick(asset="broll/server-rack.mp4", from_word=1, to_word=3, mode="full")],
+        zooms=[planner.ZoomPick(from_word=2, to_word=2, scale=1.1),   # under full b-roll: dropped
+               planner.ZoomPick(from_word=5, to_word=6, scale=2.0),   # clamped
+               planner.ZoomPick(from_word=6, to_word=7, scale=1.1)],  # overlaps previous: dropped
+    )
+    edl = planner.to_edl("t", "media/t.mp4", segs(4.0), ws, d)
+    assert [(z.start, z.scale) for z in edl.zooms] == [(ws[5].start, 1.25)]
+
+
+def test_decisions_without_zooms_or_pauses_still_parse():
+    d = planner.Decisions.model_validate_json(
+        '{"hook":"h","emphasis":[],"graphics":[],"broll":[],"popups":[],"sfx":[],"music":""}')
+    assert d.zooms == [] and d.pauses == []
