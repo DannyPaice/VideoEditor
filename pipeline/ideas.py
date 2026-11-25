@@ -23,8 +23,29 @@ class IdeaBatch(BaseModel):
     ideas: list[Idea]
 
 
-SYSTEM = ("You are a short-form content strategist for a tech/coding creator. "
-          "Hooks are specific and concrete, never clickbait that the video doesn't pay off.")
+SYSTEM = ("You are a short-form content strategist for a creator who builds with AI and shares the journey. "
+          "Every video is educational and engaging: a specific, concrete hook the video pays off, never clickbait, "
+          "and one useful takeaway the viewer can act on.")
+
+
+def _bullets(items: list[str] | None) -> str:
+    return "\n".join(f"- {i}" for i in items or [])
+
+
+def channel_brief(ch: dict) -> str:
+    """The channel's brand, as prompt text. Optional fields are skipped so older configs still work."""
+    lines = [f"Persona: {ch['persona']}" if ch.get("persona") else "",
+             f"Channel niche: {ch['niche']}",
+             f"Audience: {ch['audience']}",
+             f"Tone: {ch['tone']}"]
+    if ch.get("principles"):
+        lines.append(f"Principles:\n{_bullets(ch['principles'])}")
+    if ch.get("pillars"):
+        lines.append(f"Content pillars (spread ideas across them, roughly by these shares):\n{_bullets(ch['pillars'])}")
+    if ch.get("avoid"):
+        lines.append(f"Avoid: {ch['avoid']}")
+    lines.append(f"Default CTA: {ch['default_cta']}")
+    return "\n".join(line for line in lines if line)
 
 
 def build_prompt(count: int = 5, topic: str | None = None) -> str:
@@ -32,10 +53,7 @@ def build_prompt(count: int = 5, topic: str | None = None) -> str:
     existing = "\n".join(f"- {b.hook}" for b in briefs.all_briefs()) or "(none)"
     assets = library.load_index()
     tags = sorted({t for a in assets if a.kind == "broll" for t in a.tags})
-    return f"""Channel niche: {ch['niche']}
-Audience: {ch['audience']}
-Tone: {ch['tone']}
-Default CTA: {ch['default_cta']}
+    return f"""{channel_brief(ch)}
 {f'Focus topic: {topic}' if topic else ''}
 
 Generate {count} short-form vertical video concepts (30-60s talking-head monologues, one take each).

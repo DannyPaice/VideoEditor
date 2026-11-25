@@ -91,7 +91,7 @@ class Decisions(BaseModel):
     pauses: list[PausePick] = Field(default_factory=list, description="Beats restored after words; may be empty")
 
 
-SYSTEM = """You are the editor for a tech/coding short-form channel. You receive a word-indexed transcript of a \
+SYSTEM = """You are the editor for a short-form channel about building with AI, side projects and startups. You receive a word-indexed transcript of a \
 talking-head reel (already trimmed of silences) and an asset library. Decide the edit by referencing word indices.
 
 Editing rules:

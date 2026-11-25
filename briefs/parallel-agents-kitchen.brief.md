@@ -1,7 +1,7 @@
 ---
 id: parallel-agents-kitchen
 hook: If you're as confused as I am every time someone mentions AI agents, here's how they work, as simply as possible.
-cta: Now next time someone mentions agents, you won't have to nod along. Follow for more.
+cta: Now next time someone mentions agents, you won't have to nod along. I'm building this in public. Follow along.
 status: idea
 broll_tags:
   - kitchen
@@ -40,7 +40,7 @@ You place the order with the head chef. The head chef splits it into separate di
 
 But it only works with three rules. One: every ticket needs the full recipe. A sub-agent only knows what it's told. Two: one cook per pan. Never let two agents change the same file. Three: check every plate. The head chef checks the cooks' work, and you get the final taste before it goes out.
 
-Split the work. Clear instructions. Check everything. Now next time someone mentions agents, you won't have to nod along. Follow for more.
+Split the work. Clear instructions. Check everything. Now next time someone mentions agents, you won't have to nod along. I'm building this in public. Follow along.
 
 ## Shot notes
 

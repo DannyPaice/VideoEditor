@@ -1,10 +1,23 @@
 # Global pipeline settings. Every reel in a run uses the same format so the feed stays consistent.
 
 channel:
-  niche: "tech / coding"
-  audience: "developers and tech-curious people aged 18-35"
-  tone: "direct, energetic, no fluff"
-  default_cta: "Follow for more"
+  persona: >-
+    A uni student in Brisbane who builds with AI, ships fast, and shares what they learn and earn along the way.
+    Starting from $0 income: the journey to $1k/month (UGC, then an app) is told honestly, real numbers included.
+  niche: "building with AI, side projects, and the startup scene"
+  audience: "18-35 tech-curious people and aspiring builders (secondary: founders and brands watching the work)"
+  tone: "calm, confident, peer-to-peer; simple everyday comparisons; honest real numbers; no hype"
+  principles:
+    - "Every video teaches one useful thing the viewer can use or repeat; the story is the hook, the lesson is the payoff"
+    - "First-person, specific hooks ('I built...', 'I tried...', 'Here's what actually happened...') that the video pays off"
+    - "Only feature tools actually used; sponsored posts are at most 1 in 5 and always disclosed"
+  pillars:
+    - "Build in public (35%): 'Road to $1k' from $0 (honest monthly updates, what worked, what broke), building the editor/app"
+    - "AI tools & workflows (25%): 'Tools I actually use', practical how-tos and simple explainers of AI concepts"
+    - "Builder playbook (20%): 'Ship it', going from idea to MVP to demo (hackathon lessons reframed for startups)"
+    - "Startup scene (20%): 'Startup in 60s', Brisbane/Australian events, startup breakdowns, founder chats"
+  avoid: "interview-prep framing, pure CS trivia with no practical payoff, clickbait authority hooks, hustle-guru income claims"
+  default_cta: "I'm building this in public. Follow along."
 
 format: clean-bold-v2 # folder under render/src/formats/ (v2: hard cuts, top-third card, face-anchored zooms)
 
