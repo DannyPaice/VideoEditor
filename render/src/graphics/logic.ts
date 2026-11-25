@@ -1,6 +1,6 @@
 // Pure state machines for the catalog graphics: (spec, time) -> what to draw. No React here,
 // so layouts and op replay are unit-testable (logic.test.ts) and rendering stays deterministic.
-import type { ArrayOp, BstOp, CodeOp, FlowEdge, FlowNode, FlowOp } from "../edl.types";
+import type { ArrayOp, BstOp, CodeOp, FlowEdge, FlowNode, FlowOp, StackOp } from "../edl.types";
 
 export const SEARCH_STEP = 0.35; // seconds per node visited during a search / traverse
 
@@ -218,4 +218,70 @@ export const flowState = (nodes: FlowNode[], ops: FlowOp[], t: number): FlowStat
     if (o.op === "traverse") traverse = { path: o.ids, at: o.at };
   }
   return { visible, revealAt, pulses, traverse };
+};
+
+// ---------- Stack ----------
+
+export type StackItem = {
+  label: string;
+  slot: number; // position from the bottom; fixed while live, since only the top ever leaves
+  seq: number; // push order across the whole graphic (stable colours)
+  pushedAt: number;
+  poppedAt?: number;
+};
+
+export type StackState = {
+  items: StackItem[]; // everything pushed so far, including popped items (they animate out)
+  depth: number; // live items
+  capacity: number; // deepest the stack gets over the whole graphic, so slot sizes never change
+  highlight: number; // slot, -1 for none
+  cursor: number; // input token, -1 for none
+  blocked?: { slot: number; at: number };
+};
+
+const replayStack = (ops: StackOp[]) => {
+  const items: StackItem[] = [];
+  const live: StackItem[] = [];
+  let capacity = 0;
+  const events: { at: number; o: StackOp; item?: StackItem }[] = [];
+  for (const o of byTime(ops)) {
+    if (o.op === "push") {
+      const item: StackItem = { label: o.label ?? "", slot: live.length, seq: items.length, pushedAt: o.at };
+      items.push(item);
+      live.push(item);
+      capacity = Math.max(capacity, live.length);
+      events.push({ at: o.at, o, item });
+    } else if (o.op === "pop") {
+      const item = live.pop(); // popping an empty stack is a no-op
+      if (item) item.poppedAt = o.at;
+      events.push({ at: o.at, o, item });
+    } else {
+      events.push({ at: o.at, o });
+    }
+  }
+  return { items, capacity, events };
+};
+
+export const stackState = (ops: StackOp[], t: number): StackState => {
+  const { items, capacity, events } = replayStack(ops);
+  let depth = 0, highlight = -1, cursor = -1;
+  let blocked: StackState["blocked"];
+  for (const { at, o } of events) {
+    if (at > t) break;
+    if (o.op === "push") depth++;
+    else if (o.op === "pop") depth = Math.max(0, depth - 1);
+    else if (o.op === "highlight") highlight = o.i ?? -1;
+    else if (o.op === "cursor") cursor = o.i ?? -1;
+    else if (o.op === "blocked" && o.i != null && o.i >= 0 && o.i < depth) blocked = { slot: o.i, at };
+  }
+  return {
+    items: items
+      .filter((it) => it.pushedAt <= t)
+      .map((it) => (it.poppedAt !== undefined && it.poppedAt > t ? { ...it, poppedAt: undefined } : it)),
+    depth,
+    capacity,
+    highlight: highlight < depth ? highlight : -1,
+    cursor,
+    blocked,
+  };
 };

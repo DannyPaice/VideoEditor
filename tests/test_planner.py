@@ -91,6 +91,18 @@ def test_flow_direction_carries_through_and_defaults_to_lr():
     assert lr.spec.direction == "lr"
 
 
+def test_stack_pick_becomes_stack_spec():
+    ws = words_from("a car pulls in then another now the first car is stuck")
+    g = planner.graphic_from_pick(
+        gpick("stack", [op("push", 1, label="1"), op("push", 4, label="2"), op("blocked", 9, i=0), op("pop", 10)],
+              style="cars", tokens=["(", ")"]), ws, duration=10.0)
+    assert g.spec.template == "stack" and g.spec.style == "cars" and g.spec.input == ["(", ")"]
+    assert [(o.op, o.label, o.i) for o in g.spec.ops] == [("push", "1", None), ("push", "2", None),
+                                                          ("blocked", "", 0), ("pop", "", None)]
+    bars = planner.graphic_from_pick(gpick("stack", [op("push", 1, label="x")], style="bars"), ws, 10.0)
+    assert bars.spec.style == "boxes"  # array-only style falls back
+
+
 def test_graphics_take_priority_over_broll():
     ws = words_from("one two three four five six seven eight nine ten", step=0.8)  # past the hook
     d = decisions(

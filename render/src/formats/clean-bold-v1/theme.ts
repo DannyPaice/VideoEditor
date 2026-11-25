@@ -58,6 +58,7 @@ export const theme = {
     done: "#4DFF88", // found / sorted / highlighted
     edge: "#52606D",
     pointer: "#7CC4FA",
+    blocked: "#FF6B6B", // something that can't move (stack: the car that's stuck)
     mono: monoFamily,
     kinds: { client: "#7CC4FA", server: "#FFE14D", db: "#4DFF88", queue: "#F7A1C4", plain: "#CBD2D9" },
   },

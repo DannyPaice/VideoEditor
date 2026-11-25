@@ -43,20 +43,22 @@ class GraphicOpPick(BaseModel):
     op: str
     at_word: int
     value: int | None = Field(description="bst: the value inserted/searched/highlighted/removed")
-    i: int | None = Field(description="array: position")
+    i: int | None = Field(description="array: position; stack: slot from bottom (blocked/highlight) or input token (cursor)")
     j: int | None = Field(description="array: second position (compare/swap) or range end (mark)")
-    label: str = Field(description="array pointer name, e.g. lo/mid/hi; else empty")
+    label: str = Field(description="array pointer name, e.g. lo/mid/hi; stack push: the item's text; else empty")
     lines: list[int] = Field(description="code: 1-based line numbers; else empty")
     ids: list[str] = Field(description="flow: node ids (path order for traverse); else empty")
 
 
 class GraphicPick(BaseModel):
-    template: Literal["bst", "array", "code", "flow", "custom"]
+    template: Literal["bst", "array", "code", "flow", "stack", "custom"]
     title: str = Field(description="2-4 word card title")
     from_word: int
     to_word: int
     values: list[int] = Field(description="array: initial values; else empty")
-    style: Literal["bars", "boxes"] = Field(description="array: bars for sorting, boxes for searching")
+    style: Literal["bars", "boxes", "cars"] = Field(
+        description="array: bars for sorting, boxes for searching; stack: boxes, or cars for a driveway")
+    tokens: list[str] = Field(default_factory=list, description="stack: optional input row, e.g. brackets; else empty")
     language: str = Field(description="code: prism language id; else empty")
     code: str = Field(description="code: the snippet, max ~10 short lines; else empty")
     nodes: list[FlowNode] = Field(description="flow: nodes; else empty")
@@ -99,7 +101,8 @@ Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s to be re
 - Pop-ups reinforce a key number, term or punchline in 1-4 words; emoji pop-ups sparingly. image/video pop-ups \
 use overlays/ assets (logos, screenshots, short reaction or demo clips) as `content`. Never two overlays at once.
 - Emphasise ~1 word per sentence: numbers, the key term, or the payoff word.
-- SFX (whoosh/pop/click etc.) only on b-roll or pop-up entrances, and only if a suitable sfx asset exists.
+- SFX (whoosh/pop/click etc.) only on b-roll or pop-up entrances or on a graphic op's word (a push, pop, swap, \
+bump), and only if a suitable sfx asset exists.
 - Only use asset paths that appear in the library list verbatim. Fewer, well-placed edits beat many.
 - Zooms: an instant slight punch-in (scale 1.08-1.15) on the speaker for a key line, e.g. a tip's headline or \
 the payoff, held for that phrase (1-4s). Only where the speaker is visible (not under full b-roll); a few per reel.
@@ -116,6 +119,9 @@ i=-1 removes) / split(i: gap after i). Positions refer to the array as it is at 
 - flow: `nodes` (id,label,kind client|server|db|queue|plain; first node is the entry point), `edges` (source,target,label); \
 `direction` lr for pipelines/request flows, tb (top-down, max 3 layers, short labels) for hierarchies or one node \
 fanning out to several; ops reveal(ids) / pulse(ids) / traverse(ids = path in order; may go back up an edge).
+- stack: LIFO lane, bottom on the left. `style` boxes, or cars (a top-down driveway: cars drive in and out, \
+the first car in is stuck); optional `tokens` input row (e.g. brackets) with a cursor. Ops push(label) / pop / \
+blocked(i: slot from bottom, it bumps into the car behind it) / highlight(i; -1 clears) / cursor(i: token; -1 hides).
 - custom: only if none of the above can show it; give a precise `description`, and ops with op="beat" marking \
 the words where the animation should advance. Custom graphics are expensive; prefer a template.
 Graphics take priority over b-roll and pop-ups; nothing else may overlap them. Never start a graphic in \
@@ -214,6 +220,9 @@ def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
         spec = {**common, "direction": p.direction, "nodes": [n.model_dump() for n in p.nodes],
                 "edges": [e.model_dump() for e in p.edges],
                 "ops": [{"op": o.op, "ids": o.ids, "at": at(o)} for o in ops]}
+    elif p.template == "stack":
+        spec = {**common, "style": p.style if p.style in ("boxes", "cars") else "boxes", "input": p.tokens,
+                "ops": [{"op": o.op, "label": o.label, "i": o.i, "at": at(o)} for o in ops]}
     else:  # custom: only usable once the graphics agent has produced a component
         if not component:
             return None

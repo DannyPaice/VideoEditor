@@ -128,6 +128,26 @@ class FlowSpec(BaseModel):
     ops: list[FlowOp]
 
 
+class StackOp(BaseModel):
+    op: Literal["push", "pop", "blocked", "highlight", "cursor"]
+    label: str = ""  # push: the item's text
+    # blocked/highlight: slot from the bottom (0 = first in; -1 clears highlight). cursor: input token (-1 hides).
+    i: int | None = None
+    at: float
+
+
+class StackSpec(BaseModel):
+    """Stack (LIFO) as a horizontal lane: bottom on the left, items push in and pop out on the right.
+    `cars` draws a top-down driveway (the item that's stuck is the one first in); `input` adds a row of
+    tokens above the lane with a cursor, for walkthroughs such as bracket matching."""
+
+    template: Literal["stack"]
+    title: str = ""
+    style: Literal["boxes", "cars"] = "boxes"
+    input: list[str] = []
+    ops: list[StackOp]
+
+
 class CustomSpec(BaseModel):
     """One-off component written by the graphics agent (render/src/generated/)."""
 
@@ -137,7 +157,8 @@ class CustomSpec(BaseModel):
     beats: list[float] = []
 
 
-GraphicSpec = Annotated[BstSpec | ArraySpec | CodeSpec | FlowSpec | CustomSpec, Field(discriminator="template")]
+GraphicSpec = Annotated[BstSpec | ArraySpec | CodeSpec | FlowSpec | StackSpec | CustomSpec,
+                        Field(discriminator="template")]
 
 
 class Graphic(BaseModel):

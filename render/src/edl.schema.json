@@ -437,7 +437,8 @@
        "bst": "#/$defs/BstSpec",
        "code": "#/$defs/CodeSpec",
        "custom": "#/$defs/CustomSpec",
-       "flow": "#/$defs/FlowSpec"
+       "flow": "#/$defs/FlowSpec",
+       "stack": "#/$defs/StackSpec"
       },
       "propertyName": "template"
      },
@@ -453,6 +454,9 @@
       },
       {
        "$ref": "#/$defs/FlowSpec"
+      },
+      {
+       "$ref": "#/$defs/StackSpec"
       },
       {
        "$ref": "#/$defs/CustomSpec"
@@ -585,6 +589,93 @@
     "start"
    ],
    "title": "SoundEffect",
+   "type": "object"
+  },
+  "StackOp": {
+   "properties": {
+    "op": {
+     "enum": [
+      "push",
+      "pop",
+      "blocked",
+      "highlight",
+      "cursor"
+     ],
+     "title": "Op",
+     "type": "string"
+    },
+    "label": {
+     "default": "",
+     "title": "Label",
+     "type": "string"
+    },
+    "i": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "I"
+    },
+    "at": {
+     "title": "At",
+     "type": "number"
+    }
+   },
+   "required": [
+    "op",
+    "at"
+   ],
+   "title": "StackOp",
+   "type": "object"
+  },
+  "StackSpec": {
+   "description": "Stack (LIFO) as a horizontal lane: bottom on the left, items push in and pop out on the right.\n`cars` draws a top-down driveway (the item that's stuck is the one first in); `input` adds a row of\ntokens above the lane with a cursor, for walkthroughs such as bracket matching.",
+   "properties": {
+    "template": {
+     "const": "stack",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "style": {
+     "default": "boxes",
+     "enum": [
+      "boxes",
+      "cars"
+     ],
+     "title": "Style",
+     "type": "string"
+    },
+    "input": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Input",
+     "type": "array"
+    },
+    "ops": {
+     "items": {
+      "$ref": "#/$defs/StackOp"
+     },
+     "title": "Ops",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "ops"
+   ],
+   "title": "StackSpec",
    "type": "object"
   },
   "Word": {

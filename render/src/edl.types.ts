@@ -50,7 +50,7 @@ export type Volume = number;
 export type Sfx = SoundEffect[];
 export type Start4 = number;
 export type End3 = number;
-export type Spec = BstSpec | ArraySpec | CodeSpec | FlowSpec | CustomSpec;
+export type Spec = BstSpec | ArraySpec | CodeSpec | FlowSpec | StackSpec | CustomSpec;
 export type Template = "bst";
 export type Title = string;
 export type Op = "insert" | "search" | "highlight" | "remove";
@@ -90,8 +90,17 @@ export type Op3 = "reveal" | "pulse" | "traverse";
 export type Ids = string[];
 export type At3 = number;
 export type Ops3 = FlowOp[];
-export type Template4 = "custom";
+export type Template4 = "stack";
 export type Title4 = string;
+export type Style1 = "boxes" | "cars";
+export type Input = string[];
+export type Op4 = "push" | "pop" | "blocked" | "highlight" | "cursor";
+export type Label3 = string;
+export type I1 = number | null;
+export type At4 = number;
+export type Ops4 = StackOp[];
+export type Template5 = "custom";
+export type Title5 = string;
 export type Component = string;
 export type Beats = number[];
 export type Graphics = Graphic[];
@@ -233,11 +242,29 @@ export interface FlowOp {
   at: At3;
 }
 /**
+ * Stack (LIFO) as a horizontal lane: bottom on the left, items push in and pop out on the right.
+ * `cars` draws a top-down driveway (the item that's stuck is the one first in); `input` adds a row of
+ * tokens above the lane with a cursor, for walkthroughs such as bracket matching.
+ */
+export interface StackSpec {
+  template: Template4;
+  title?: Title4;
+  style?: Style1;
+  input?: Input;
+  ops: Ops4;
+}
+export interface StackOp {
+  op: Op4;
+  label?: Label3;
+  i?: I1;
+  at: At4;
+}
+/**
  * One-off component written by the graphics agent (render/src/generated/).
  */
 export interface CustomSpec {
-  template: Template4;
-  title?: Title4;
+  template: Template5;
+  title?: Title5;
   component: Component;
   beats?: Beats;
 }

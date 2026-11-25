@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrayState, bstState, codeState, flowState, layoutBst, layoutFlow, searchPath, SEARCH_STEP } from "./logic";
+import { arrayState, bstState, codeState, flowState, layoutBst, layoutFlow, searchPath, SEARCH_STEP, stackState } from "./logic";
 
 const ins = (value: number, at: number) => ({ op: "insert" as const, value, at });
 
@@ -104,5 +104,40 @@ describe("flow", () => {
   it("reveals only named nodes when reveal ops exist", () => {
     const s = flowState(nodes, [{ op: "reveal", ids: ["c"], at: 1 }], 2);
     expect([...s.visible]).toEqual(["c"]);
+  });
+});
+
+describe("stack", () => {
+  const push = (label: string, at: number) => ({ op: "push" as const, label, at });
+  const pop = (at: number) => ({ op: "pop" as const, at });
+  const ops = [push("A", 1), push("B", 2), push("C", 3), pop(4), push("D", 5)];
+  it("is last in, first out: pop removes the newest live item", () => {
+    const s = stackState(ops, 4.5);
+    expect(s.depth).toBe(2);
+    expect(s.items.find((it) => it.label === "C")!.poppedAt).toBe(4);
+    expect(s.items.filter((it) => it.poppedAt === undefined).map((it) => it.label)).toEqual(["A", "B"]);
+  });
+  it("reuses the freed slot and sizes for the deepest point of the whole graphic", () => {
+    const early = stackState(ops, 1.5);
+    expect(early.capacity).toBe(3); // known up front, so slots never resize mid-graphic
+    expect(stackState(ops, 6).items.find((it) => it.label === "D")!.slot).toBe(2);
+  });
+  it("hides future pushes and pops", () => {
+    const s = stackState(ops, 3.5);
+    expect(s.items.map((it) => it.label)).toEqual(["A", "B", "C"]);
+    expect(s.items.every((it) => it.poppedAt === undefined)).toBe(true);
+  });
+  it("ignores pops on an empty stack and blocked on a slot that isn't there", () => {
+    const s = stackState([pop(1), push("A", 2), { op: "blocked" as const, i: 3, at: 3 }], 4);
+    expect(s.depth).toBe(1);
+    expect(s.blocked).toBeUndefined();
+  });
+  it("tracks blocked, highlight and cursor", () => {
+    const s = stackState([push("A", 1), push("B", 2), { op: "blocked" as const, i: 0, at: 3 },
+      { op: "highlight" as const, i: 1, at: 4 }, { op: "cursor" as const, i: 2, at: 5 }], 6);
+    expect(s.blocked).toEqual({ slot: 0, at: 3 });
+    expect(s.highlight).toBe(1);
+    expect(s.cursor).toBe(2);
+    expect(stackState([push("A", 1), { op: "highlight" as const, i: 0, at: 2 }, pop(3)], 4).highlight).toBe(-1);
   });
 });
