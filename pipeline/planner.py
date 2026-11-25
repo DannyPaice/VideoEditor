@@ -61,6 +61,7 @@ class GraphicPick(BaseModel):
     code: str = Field(description="code: the snippet, max ~10 short lines; else empty")
     nodes: list[FlowNode] = Field(description="flow: nodes; else empty")
     edges: list[FlowEdge] = Field(description="flow: edges; else empty")
+    direction: Literal["lr", "tb"] = Field(default="lr", description="flow: lr (left-to-right) or tb (top-down); else lr")
     ops: list[GraphicOpPick]
     description: str = Field(description="custom only: precisely what to draw and how it animates per beat")
 
@@ -113,7 +114,8 @@ Every op's at_word is the word where the speaker says that step ("insert EIGHT",
 i=-1 removes) / split(i: gap after i). Positions refer to the array as it is at that moment.
 - code: `language`, `code` (short, readable at phone size); ops type(lines) to reveal, highlight(lines).
 - flow: `nodes` (id,label,kind client|server|db|queue|plain; first node is the entry point), `edges` (source,target,label); \
-ops reveal(ids) / pulse(ids) / traverse(ids = path in order).
+`direction` lr for pipelines/request flows, tb (top-down, max 3 layers, short labels) for hierarchies or one node \
+fanning out to several; ops reveal(ids) / pulse(ids) / traverse(ids = path in order; may go back up an edge).
 - custom: only if none of the above can show it; give a precise `description`, and ops with op="beat" marking \
 the words where the animation should advance. Custom graphics are expensive; prefer a template.
 Graphics take priority over b-roll and pop-ups; nothing else may overlap them. Never start a graphic in \
@@ -209,7 +211,8 @@ def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
         spec = {**common, "language": p.language or "python", "code": p.code,
                 "ops": [{"op": o.op, "lines": o.lines, "at": at(o)} for o in ops]}
     elif p.template == "flow":
-        spec = {**common, "nodes": [n.model_dump() for n in p.nodes], "edges": [e.model_dump() for e in p.edges],
+        spec = {**common, "direction": p.direction, "nodes": [n.model_dump() for n in p.nodes],
+                "edges": [e.model_dump() for e in p.edges],
                 "ops": [{"op": o.op, "ids": o.ids, "at": at(o)} for o in ops]}
     else:  # custom: only usable once the graphics agent has produced a component
         if not component:

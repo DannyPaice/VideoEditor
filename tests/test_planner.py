@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from pipeline import planner
-from pipeline.edl import EDL, BRoll, Segment, Word
+from pipeline.edl import EDL, BRoll, FlowEdge, FlowNode, Segment, Word
 from pipeline.library import Asset
 
 ASSETS = [
@@ -78,6 +78,17 @@ def test_graphic_ops_land_on_word_times_and_card_holds():
         ws, duration=10.0)
     assert [o.at for o in g.spec.ops] == [0.4, 1.2, 2.8]
     assert g.end == pytest.approx(2.8 + planner.HOLD_AFTER_LAST_OP)
+
+
+def test_flow_direction_carries_through_and_defaults_to_lr():
+    ws = words_from("you place the order then each cook gets a ticket")
+    nodes = [FlowNode(id="u", label="You"), FlowNode(id="o", label="Orchestrator")]
+    edges = [FlowEdge(source="u", target="o")]
+    tb = planner.graphic_from_pick(
+        gpick("flow", [op("reveal", 0, ids=["u"])], nodes=nodes, edges=edges, direction="tb"), ws, duration=10.0)
+    assert tb.spec.direction == "tb"
+    lr = planner.graphic_from_pick(gpick("flow", [op("reveal", 0, ids=["u"])], nodes=nodes, edges=edges), ws, 10.0)
+    assert lr.spec.direction == "lr"
 
 
 def test_graphics_take_priority_over_broll():

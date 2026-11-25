@@ -165,8 +165,11 @@ export const codeState = (lines: string[], ops: CodeOp[], t: number): CodeState 
 
 // ---------- Flow ----------
 
-// Layered left-to-right: column = BFS depth from the first node; unreachable nodes go in column 0.
-export const layoutFlow = (nodes: FlowNode[], edges: FlowEdge[], width: number, height: number) => {
+// Layered by BFS depth from the first node (unreachable nodes go in layer 0): layers are columns
+// left-to-right ("lr") or rows top-down ("tb"), with each layer's nodes spread evenly across it.
+export const layoutFlow = (
+  nodes: FlowNode[], edges: FlowEdge[], width: number, height: number, direction: "lr" | "tb" = "lr",
+) => {
   const depth = new Map<string, number>();
   if (nodes.length) {
     depth.set(nodes[0].id, 0);
@@ -188,9 +191,10 @@ export const layoutFlow = (nodes: FlowNode[], edges: FlowEdge[], width: number, 
   const nCols = Math.max(...cols.keys(), 0) + 1;
   const pos = new Map<string, Pos>();
   cols.forEach((ids, c) =>
-    ids.forEach((id, r) =>
-      pos.set(id, { x: ((c + 0.5) / nCols) * width, y: ((r + 0.5) / ids.length) * height }),
-    ),
+    ids.forEach((id, r) => {
+      const along = (c + 0.5) / nCols, across = (r + 0.5) / ids.length;
+      pos.set(id, direction === "tb" ? { x: across * width, y: along * height } : { x: along * width, y: across * height });
+    }),
   );
   return pos;
 };

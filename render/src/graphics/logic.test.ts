@@ -82,6 +82,25 @@ describe("flow", () => {
     expect(pos.get("c")!.x).toBeLessThan(pos.get("a")!.x);
     expect(pos.get("a")!.x).toBeLessThan(pos.get("d")!.x);
   });
+  it("puts BFS depth in rows top-down and spreads a fan-out across the width", () => {
+    const fan = [
+      { id: "u", label: "You", kind: "client" as const },
+      { id: "o", label: "Orchestrator", kind: "server" as const },
+      { id: "a", label: "Agent 1", kind: "plain" as const },
+      { id: "b", label: "Agent 2", kind: "plain" as const },
+      { id: "c", label: "Agent 3", kind: "plain" as const },
+    ];
+    const fanEdges = ["a", "b", "c"].map((t) => ({ source: "o", target: t, label: "" }));
+    const pos = layoutFlow(fan, [{ source: "u", target: "o", label: "" }, ...fanEdges], 1000, 480, "tb");
+    expect(pos.get("u")!).toEqual({ x: 500, y: 80 });
+    expect(pos.get("o")!).toEqual({ x: 500, y: 240 });
+    expect(["a", "b", "c"].map((id) => pos.get(id)!.y)).toEqual([400, 400, 400]);
+    expect(pos.get("a")!.x).toBeLessThan(pos.get("b")!.x);
+    expect(pos.get("b")!.x).toBe(500);
+  });
+  it("defaults to left-to-right", () => {
+    expect(layoutFlow(nodes, edges, 900, 600)).toEqual(layoutFlow(nodes, edges, 900, 600, "lr"));
+  });
   it("reveals only named nodes when reveal ops exist", () => {
     const s = flowState(nodes, [{ op: "reveal", ids: ["c"], at: 1 }], 2);
     expect([...s.visible]).toEqual(["c"]);

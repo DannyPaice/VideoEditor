@@ -121,6 +121,8 @@ class FlowSpec(BaseModel):
 
     template: Literal["flow"]
     title: str = ""
+    # lr: layers left-to-right (pipelines). tb: layers top-down (hierarchies, one node fanning out).
+    direction: Literal["lr", "tb"] = "lr"
     nodes: list[FlowNode]
     edges: list[FlowEdge]
     ops: list[FlowOp]

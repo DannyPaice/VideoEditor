@@ -379,6 +379,15 @@
      "title": "Title",
      "type": "string"
     },
+    "direction": {
+     "default": "lr",
+     "enum": [
+      "lr",
+      "tb"
+     ],
+     "title": "Direction",
+     "type": "string"
+    },
     "nodes": {
      "items": {
       "$ref": "#/$defs/FlowNode"

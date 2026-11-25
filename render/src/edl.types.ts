@@ -77,6 +77,7 @@ export type At2 = number;
 export type Ops2 = CodeOp[];
 export type Template3 = "flow";
 export type Title3 = string;
+export type Direction = "lr" | "tb";
 export type Id = string;
 export type Label1 = string;
 export type Kind1 = "client" | "server" | "db" | "queue" | "plain";
@@ -211,6 +212,7 @@ export interface CodeOp {
 export interface FlowSpec {
   template: Template3;
   title?: Title3;
+  direction?: Direction;
   nodes: Nodes;
   edges: Edges;
   ops: Ops3;
