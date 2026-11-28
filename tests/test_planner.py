@@ -218,9 +218,10 @@ def test_phone_needs_a_known_broll_or_overlay_asset():
 
 def test_format_override_and_prompt_hint():
     ws = words_from("one two three four")
-    edl = planner.to_edl("t", "media/t.mp4", segs(2.0), ws, decisions(), fmt="notebook-v1")
-    assert edl.format == "notebook-v1"
-    assert planner.to_edl("t", "media/t.mp4", segs(2.0), words_from("a b"), decisions()).format != "notebook-v1"
+    default = planner.config.load()["format"]
+    assert planner.to_edl("t", "media/t.mp4", segs(2.0), words_from("a b"), decisions()).format == default
+    other = "clean-bold-v2" if default != "clean-bold-v2" else "notebook-v1"
+    assert planner.to_edl("t", "media/t.mp4", segs(2.0), ws, decisions(), fmt=other).format == other
     prompt = planner.build_prompt(ws, ASSETS, None, None, fmt="notebook-v1")
     assert "Visual format: notebook-v1" in prompt and "hand-drawn" in prompt
     assert "hand-drawn" not in planner.build_prompt(ws, ASSETS, None, None, fmt="clean-bold-v2")
