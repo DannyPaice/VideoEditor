@@ -19,7 +19,7 @@ channel:
   avoid: "interview-prep framing, pure CS trivia with no practical payoff, clickbait authority hooks, hustle-guru income claims"
   default_cta: "I'm building this in public. Follow along."
 
-format: clean-bold-v2 # folder under render/src/formats/ (v2: hard cuts, top-third card, face-anchored zooms)
+format: notebook-v1 # folder under render/src/formats/ (bold Inter, one-word captions, playful overlays)
 
 # Who makes the edit decisions: api (Claude API, automatic, costs credits) | handoff (Claude Code
 # writes them, uses your subscription) | rules (no AI). Override per command with --api/--handoff/--rules.
