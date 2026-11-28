@@ -35,14 +35,14 @@ export type Start1 = number;
 export type End1 = number;
 export type Mode = "full" | "split";
 export type Broll = BRoll[];
-export type Kind = "text" | "emoji" | "image" | "video";
+export type Kind = "text" | "emoji" | "image" | "video" | "title" | "statement" | "logo" | "phone";
 /**
- * Text, emoji, or library-relative overlay path for image/video
+ * Text, emoji, 'si:<slug>' for logo, or a library-relative path
  */
 export type Content = string;
 export type Start2 = number;
 export type End2 = number;
-export type Position = "top" | "center" | "bottom";
+export type Position = "top" | "center" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 export type Popups = PopUp[];
 export type Asset1 = string;
 export type Start3 = number;
@@ -50,7 +50,7 @@ export type Volume = number;
 export type Sfx = SoundEffect[];
 export type Start4 = number;
 export type End3 = number;
-export type Spec = BstSpec | ArraySpec | CodeSpec | FlowSpec | StackSpec | CustomSpec;
+export type Spec = BstSpec | ArraySpec | CodeSpec | FlowSpec | StackSpec | ChipsSpec | TogglesSpec | CustomSpec;
 export type Template = "bst";
 export type Title = string;
 export type Op = "insert" | "search" | "highlight" | "remove";
@@ -99,8 +99,30 @@ export type Label3 = string;
 export type I1 = number | null;
 export type At4 = number;
 export type Ops4 = StackOp[];
-export type Template5 = "custom";
+export type Template5 = "chips";
 export type Title5 = string;
+export type Label4 = string;
+export type Icon = string;
+export type Style2 = "dark" | "accent" | "light" | "logo";
+export type Items = Chip[];
+export type Joiner = string;
+export type Rows = ChipRow[];
+export type Op5 = "reveal" | "pulse";
+export type I2 = number;
+export type At5 = number;
+export type Ops5 = ChipsOp[];
+export type Template6 = "toggles";
+export type Title6 = string;
+export type Label5 = string;
+export type Icon1 = string;
+export type Highlight = boolean;
+export type Items1 = ToggleItem[];
+export type Op6 = "on" | "off" | "highlight";
+export type I3 = number;
+export type At6 = number;
+export type Ops6 = TogglesOp[];
+export type Template7 = "custom";
+export type Title7 = string;
 export type Component = string;
 export type Beats = number[];
 export type Graphics = Graphic[];
@@ -151,7 +173,12 @@ export interface BRoll {
   mode?: Mode;
 }
 /**
- * Text/emoji card, or an overlays/ image or short video clip, that pops in over the speaker.
+ * Something that pops in over the speaker.
+ *
+ * text/emoji: a card or emoji. image/video: a library overlay. title: a title card where *word* is
+ * marker-highlighted. statement: big left-aligned text where *word* is accented. logo: a brand logo
+ * sticker, content "si:<simple-icons slug>" (may overlap other overlays). phone: a library image or clip
+ * shown inside a phone frame.
  */
 export interface PopUp {
   kind?: Kind;
@@ -260,11 +287,55 @@ export interface StackOp {
   at: At4;
 }
 /**
+ * Rows of pills (icon + short label) linked top-down by hand-drawn arrows, drawn straight on the
+ * footage. Rows appear on `reveal`; `pulse` bounces one.
+ */
+export interface ChipsSpec {
+  template: Template5;
+  title?: Title5;
+  rows: Rows;
+  ops: Ops5;
+}
+export interface ChipRow {
+  items: Items;
+  joiner?: Joiner;
+}
+export interface Chip {
+  label?: Label4;
+  icon?: Icon;
+  style?: Style2;
+}
+export interface ChipsOp {
+  op: Op5;
+  i: I2;
+  at: At5;
+}
+/**
+ * A settings-style panel: rows of icon + label + switch; switches flip on at word times. `title` is the
+ * small header above the panel. The footage dims behind it.
+ */
+export interface TogglesSpec {
+  template: Template6;
+  title?: Title6;
+  items: Items1;
+  ops: Ops6;
+}
+export interface ToggleItem {
+  label: Label5;
+  icon?: Icon1;
+  highlight?: Highlight;
+}
+export interface TogglesOp {
+  op: Op6;
+  i: I3;
+  at: At6;
+}
+/**
  * One-off component written by the graphics agent (render/src/generated/).
  */
 export interface CustomSpec {
-  template: Template5;
-  title?: Title5;
+  template: Template7;
+  title?: Title7;
   component: Component;
   beats?: Beats;
 }

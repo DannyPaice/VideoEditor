@@ -59,6 +59,9 @@ def build_prompt(count: int = 5, topic: str | None = None) -> str:
 Generate {count} short-form vertical video concepts (30-60s talking-head monologues, one take each).
 Each needs a scroll-stopping hook as the first spoken line, 3-5 talking points, a natural spoken script
 (~110-160 words), b-roll search tags, and shot notes (setting, energy, any props or screen recordings).
+If one line deserves the dimmed full-screen statement overlay (the single strongest line, max ~12 words), say so
+explicitly in the shot notes as `Statement: "<exact line>"`, with the words to accent; the editor only uses a
+statement where a brief names it.
 Prefer b-roll tags that already exist in the library where they fit: {', '.join(tags) or '(library empty)'}.
 `slug` is short kebab-case, unique, no dates.
 

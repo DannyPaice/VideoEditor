@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrayState, bstState, codeState, flowState, layoutBst, layoutFlow, searchPath, SEARCH_STEP, stackState } from "./logic";
+import { arrayState, bstState, chipsState, codeState, flowState, layoutBst, layoutFlow, searchPath, SEARCH_STEP, stackState, togglesState } from "./logic";
 
 const ins = (value: number, at: number) => ({ op: "insert" as const, value, at });
 
@@ -139,5 +139,45 @@ describe("stack", () => {
     expect(s.highlight).toBe(1);
     expect(s.cursor).toBe(2);
     expect(stackState([push("A", 1), { op: "highlight" as const, i: 0, at: 2 }, pop(3)], 4).highlight).toBe(-1);
+  });
+});
+
+describe("chips", () => {
+  const ops = [
+    { op: "reveal" as const, i: 1, at: 2 },
+    { op: "reveal" as const, i: 2, at: 4 },
+    { op: "pulse" as const, i: 1, at: 5 },
+  ];
+  it("shows rows without a reveal from the start and the rest on their reveal", () => {
+    const s = chipsState(3, ops, 3);
+    expect(s.revealAt).toEqual([-Infinity, 2, Infinity]);
+    expect(chipsState(3, ops, 4).revealAt[2]).toBe(4);
+  });
+  it("tracks the latest pulse per row", () => {
+    expect(chipsState(3, ops, 4.9).pulseAt[1]).toBeUndefined();
+    expect(chipsState(3, ops, 6).pulseAt[1]).toBe(5);
+  });
+});
+
+describe("toggles", () => {
+  const items = [{ highlight: false }, { highlight: true }, {}];
+  it("switches items on and off at their op times", () => {
+    const ops = [
+      { op: "on" as const, i: 0, at: 1 },
+      { op: "on" as const, i: 2, at: 2 },
+      { op: "off" as const, i: 0, at: 3 },
+    ];
+    expect(togglesState(items, ops, 0.5).on).toEqual([false, false, false]);
+    const s = togglesState(items, ops, 2.5);
+    expect(s.on).toEqual([true, false, true]);
+    expect(s.changedAt).toEqual([1, -Infinity, 2]);
+    expect(togglesState(items, ops, 3).on[0]).toBe(false);
+  });
+  it("starts from the item flagged highlight and follows highlight ops; ignores bad indices", () => {
+    expect(togglesState(items, [], 0).highlight).toBe(1);
+    const ops = [{ op: "highlight" as const, i: 2, at: 1 }, { op: "on" as const, i: 9, at: 1 }];
+    const s = togglesState(items, ops, 2);
+    expect(s.highlight).toBe(2);
+    expect(s.on).toEqual([false, false, false]);
   });
 });

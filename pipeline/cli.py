@@ -30,10 +30,10 @@ def _mode(api: bool, handoff_: bool, rules: bool) -> str:
     return chosen[0] if chosen else config.load().get("planning_mode", "api")
 
 
-def _plan(raw, notes=None, mode="api") -> bool:
+def _plan(raw, notes=None, mode="api", fmt=None) -> bool:
     """Run steps.plan, turning the expected pauses into friendly messages. True if a plan was written."""
     try:
-        steps.plan(raw, notes=notes, mode=mode)
+        steps.plan(raw, notes=notes, mode=mode, fmt=fmt)
         return True
     except steps.AwaitingApproval as e:
         typer.echo(f"⏸  {e}")
@@ -89,9 +89,13 @@ def index(no_vision: bool = typer.Option(False, help="Skip Claude vision tagging
 
 
 @app.command()
-def plan(video: str, notes: Optional[str] = None, api: bool = API, handoff_: bool = HANDOFF, rules: bool = RULES):
+def plan(video: str, notes: Optional[str] = None, api: bool = API, handoff_: bool = HANDOFF, rules: bool = RULES,
+         fmt: Optional[str] = typer.Option(None, "--format", help="Visual format for this video (overrides config.yaml)")):
     """Ingest, transcribe, cut deadspace and write work/<id>/edl.json."""
-    if not _plan(steps.find_raw(video), notes=notes, mode=_mode(api, handoff_, rules)):
+    if fmt and not (config.RENDER / "src" / "formats" / fmt).is_dir():
+        typer.echo(f"Unknown format '{fmt}' (no render/src/formats/{fmt}/).")
+        raise typer.Exit(1)
+    if not _plan(steps.find_raw(video), notes=notes, mode=_mode(api, handoff_, rules), fmt=fmt):
         raise typer.Exit(3)
 
 

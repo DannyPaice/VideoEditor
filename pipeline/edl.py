@@ -36,14 +36,23 @@ class BRoll(BaseModel):
     mode: Literal["full", "split"] = "full"  # full = covers speaker, split = top half
 
 
-class PopUp(BaseModel):
-    """Text/emoji card, or an overlays/ image or short video clip, that pops in over the speaker."""
+PopUpPosition = Literal["top", "center", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]
 
-    kind: Literal["text", "emoji", "image", "video"] = "text"
-    content: str = Field(description="Text, emoji, or library-relative overlay path for image/video")
+
+class PopUp(BaseModel):
+    """Something that pops in over the speaker.
+
+    text/emoji: a card or emoji. image/video: a library overlay. title: a title card where *word* is
+    marker-highlighted. statement: big left-aligned text where *word* is accented. logo: a brand logo
+    sticker, content "si:<simple-icons slug>" (may overlap other overlays). phone: a library image or clip
+    shown inside a phone frame.
+    """
+
+    kind: Literal["text", "emoji", "image", "video", "title", "statement", "logo", "phone"] = "text"
+    content: str = Field(description="Text, emoji, 'si:<slug>' for logo, or a library-relative path")
     start: float
     end: float
-    position: Literal["top", "center", "bottom"] = "top"
+    position: PopUpPosition = "top"
 
 
 class SoundEffect(BaseModel):
@@ -148,6 +157,56 @@ class StackSpec(BaseModel):
     ops: list[StackOp]
 
 
+class Chip(BaseModel):
+    label: str = ""
+    # Lucide icon name in kebab-case (e.g. "terminal", "image"), "si:<slug>" for a brand logo, or "".
+    icon: str = ""
+    style: Literal["dark", "accent", "light", "logo"] = "dark"  # logo: icon-only app tile, no label
+
+
+class ChipRow(BaseModel):
+    items: list[Chip]
+    joiner: str = ""  # word between items in the row, e.g. "or", "+"
+
+
+class ChipsOp(BaseModel):
+    op: Literal["reveal", "pulse"]
+    i: int  # row index
+    at: float
+
+
+class ChipsSpec(BaseModel):
+    """Rows of pills (icon + short label) linked top-down by hand-drawn arrows, drawn straight on the
+    footage. Rows appear on `reveal`; `pulse` bounces one."""
+
+    template: Literal["chips"]
+    title: str = ""
+    rows: list[ChipRow]
+    ops: list[ChipsOp]
+
+
+class ToggleItem(BaseModel):
+    label: str
+    icon: str = ""  # Lucide icon name or "si:<slug>"
+    highlight: bool = False
+
+
+class TogglesOp(BaseModel):
+    op: Literal["on", "off", "highlight"]
+    i: int  # item index
+    at: float
+
+
+class TogglesSpec(BaseModel):
+    """A settings-style panel: rows of icon + label + switch; switches flip on at word times. `title` is the
+    small header above the panel. The footage dims behind it."""
+
+    template: Literal["toggles"]
+    title: str = ""
+    items: list[ToggleItem]
+    ops: list[TogglesOp]
+
+
 class CustomSpec(BaseModel):
     """One-off component written by the graphics agent (render/src/generated/)."""
 
@@ -157,7 +216,7 @@ class CustomSpec(BaseModel):
     beats: list[float] = []
 
 
-GraphicSpec = Annotated[BstSpec | ArraySpec | CodeSpec | FlowSpec | StackSpec | CustomSpec,
+GraphicSpec = Annotated[BstSpec | ArraySpec | CodeSpec | FlowSpec | StackSpec | ChipsSpec | TogglesSpec | CustomSpec,
                         Field(discriminator="template")]
 
 

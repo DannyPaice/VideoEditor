@@ -115,7 +115,7 @@ def test_flags_override_config_default(monkeypatch, args, default, expected):
     seen = {}
     monkeypatch.setattr(cli.config, "load", lambda: {"planning_mode": default})
     monkeypatch.setattr(cli.steps, "find_raw", lambda v: v)
-    monkeypatch.setattr(cli.steps, "plan", lambda raw, notes=None, mode=None: seen.update(mode=mode))
+    monkeypatch.setattr(cli.steps, "plan", lambda raw, notes=None, mode=None, fmt=None: seen.update(mode=mode))
     result = CliRunner().invoke(cli.app, ["plan", "vid", *args])
     assert result.exit_code == 0 and seen["mode"] == expected
 

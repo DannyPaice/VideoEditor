@@ -53,7 +53,7 @@ def load_words(video_id: str) -> list[Word]:
 
 
 def write_request(video_id: str, words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None,
-                  notes: str | None) -> None:
+                  notes: str | None, fmt: str | None = None) -> None:
     p = _paths(video_id)
     visuals_done = p["needs"].exists() or p["fetched"].exists()
     if visuals_done:
@@ -93,7 +93,7 @@ editing rules exactly as the API planner would. Validate with
 {planner.SYSTEM}
 
 ### Request
-{planner.build_prompt(words, assets, brief, notes)}
+{planner.build_prompt(words, assets, brief, notes, fmt)}
 
 ### Schema (`Decisions`)
 ```json

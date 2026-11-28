@@ -1,6 +1,6 @@
 // Pure state machines for the catalog graphics: (spec, time) -> what to draw. No React here,
 // so layouts and op replay are unit-testable (logic.test.ts) and rendering stays deterministic.
-import type { ArrayOp, BstOp, CodeOp, FlowEdge, FlowNode, FlowOp, StackOp } from "../edl.types";
+import type { ArrayOp, BstOp, ChipsOp, CodeOp, FlowEdge, FlowNode, FlowOp, StackOp, TogglesOp } from "../edl.types";
 
 export const SEARCH_STEP = 0.35; // seconds per node visited during a search / traverse
 
@@ -284,4 +284,47 @@ export const stackState = (ops: StackOp[], t: number): StackState => {
     cursor,
     blocked,
   };
+};
+
+// ---------- Chips ----------
+
+export type ChipsState = {
+  revealAt: number[]; // per row; -Infinity = on screen from the start, Infinity = not yet revealed
+  pulseAt: (number | undefined)[]; // per row: latest pulse so far
+};
+
+/** Rows with no reveal op are on screen from the start; the rest appear on their first reveal. */
+export const chipsState = (rows: number, ops: ChipsOp[], t: number): ChipsState => {
+  const revealAt = Array.from({ length: rows }, (_, i) => {
+    const r = ops.filter((o) => o.op === "reveal" && o.i === i).map((o) => o.at);
+    if (!r.length) return -Infinity;
+    const first = Math.min(...r);
+    return first <= t ? first : Infinity;
+  });
+  const pulseAt: (number | undefined)[] = Array.from({ length: rows }, () => undefined);
+  for (const o of applied(ops, t)) if (o.op === "pulse" && o.i >= 0 && o.i < rows) pulseAt[o.i] = o.at;
+  return { revealAt, pulseAt };
+};
+
+// ---------- Toggles ----------
+
+export type TogglesState = {
+  on: boolean[];
+  changedAt: number[]; // per item: time of its latest switch, -Infinity if never switched
+  highlight: number; // item index, -1 for none
+};
+
+export const togglesState = (items: { highlight?: boolean }[], ops: TogglesOp[], t: number): TogglesState => {
+  const on = items.map(() => false);
+  const changedAt = items.map(() => -Infinity);
+  let highlight = items.findIndex((it) => it.highlight);
+  for (const o of applied(ops, t)) {
+    if (o.i < 0 || o.i >= items.length) continue;
+    if (o.op === "highlight") highlight = o.i;
+    else if ((o.op === "on") !== on[o.i]) {
+      on[o.i] = o.op === "on";
+      changedAt[o.i] = o.at;
+    }
+  }
+  return { on, changedAt, highlight };
 };

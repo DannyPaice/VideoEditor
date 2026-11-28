@@ -182,6 +182,117 @@
    "title": "BstSpec",
    "type": "object"
   },
+  "Chip": {
+   "properties": {
+    "label": {
+     "default": "",
+     "title": "Label",
+     "type": "string"
+    },
+    "icon": {
+     "default": "",
+     "title": "Icon",
+     "type": "string"
+    },
+    "style": {
+     "default": "dark",
+     "enum": [
+      "dark",
+      "accent",
+      "light",
+      "logo"
+     ],
+     "title": "Style",
+     "type": "string"
+    }
+   },
+   "title": "Chip",
+   "type": "object"
+  },
+  "ChipRow": {
+   "properties": {
+    "items": {
+     "items": {
+      "$ref": "#/$defs/Chip"
+     },
+     "title": "Items",
+     "type": "array"
+    },
+    "joiner": {
+     "default": "",
+     "title": "Joiner",
+     "type": "string"
+    }
+   },
+   "required": [
+    "items"
+   ],
+   "title": "ChipRow",
+   "type": "object"
+  },
+  "ChipsOp": {
+   "properties": {
+    "op": {
+     "enum": [
+      "reveal",
+      "pulse"
+     ],
+     "title": "Op",
+     "type": "string"
+    },
+    "i": {
+     "title": "I",
+     "type": "integer"
+    },
+    "at": {
+     "title": "At",
+     "type": "number"
+    }
+   },
+   "required": [
+    "op",
+    "i",
+    "at"
+   ],
+   "title": "ChipsOp",
+   "type": "object"
+  },
+  "ChipsSpec": {
+   "description": "Rows of pills (icon + short label) linked top-down by hand-drawn arrows, drawn straight on the\nfootage. Rows appear on `reveal`; `pulse` bounces one.",
+   "properties": {
+    "template": {
+     "const": "chips",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "rows": {
+     "items": {
+      "$ref": "#/$defs/ChipRow"
+     },
+     "title": "Rows",
+     "type": "array"
+    },
+    "ops": {
+     "items": {
+      "$ref": "#/$defs/ChipsOp"
+     },
+     "title": "Ops",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "rows",
+    "ops"
+   ],
+   "title": "ChipsSpec",
+   "type": "object"
+  },
   "CodeOp": {
    "properties": {
     "op": {
@@ -435,10 +546,12 @@
       "mapping": {
        "array": "#/$defs/ArraySpec",
        "bst": "#/$defs/BstSpec",
+       "chips": "#/$defs/ChipsSpec",
        "code": "#/$defs/CodeSpec",
        "custom": "#/$defs/CustomSpec",
        "flow": "#/$defs/FlowSpec",
-       "stack": "#/$defs/StackSpec"
+       "stack": "#/$defs/StackSpec",
+       "toggles": "#/$defs/TogglesSpec"
       },
       "propertyName": "template"
      },
@@ -457,6 +570,12 @@
       },
       {
        "$ref": "#/$defs/StackSpec"
+      },
+      {
+       "$ref": "#/$defs/ChipsSpec"
+      },
+      {
+       "$ref": "#/$defs/TogglesSpec"
       },
       {
        "$ref": "#/$defs/CustomSpec"
@@ -494,7 +613,7 @@
    "type": "object"
   },
   "PopUp": {
-   "description": "Text/emoji card, or an overlays/ image or short video clip, that pops in over the speaker.",
+   "description": "Something that pops in over the speaker.\n\ntext/emoji: a card or emoji. image/video: a library overlay. title: a title card where *word* is\nmarker-highlighted. statement: big left-aligned text where *word* is accented. logo: a brand logo\nsticker, content \"si:<simple-icons slug>\" (may overlap other overlays). phone: a library image or clip\nshown inside a phone frame.",
    "properties": {
     "kind": {
      "default": "text",
@@ -502,13 +621,17 @@
       "text",
       "emoji",
       "image",
-      "video"
+      "video",
+      "title",
+      "statement",
+      "logo",
+      "phone"
      ],
      "title": "Kind",
      "type": "string"
     },
     "content": {
-     "description": "Text, emoji, or library-relative overlay path for image/video",
+     "description": "Text, emoji, 'si:<slug>' for logo, or a library-relative path",
      "title": "Content",
      "type": "string"
     },
@@ -525,7 +648,11 @@
      "enum": [
       "top",
       "center",
-      "bottom"
+      "bottom",
+      "top-left",
+      "top-right",
+      "bottom-left",
+      "bottom-right"
      ],
      "title": "Position",
      "type": "string"
@@ -676,6 +803,93 @@
     "ops"
    ],
    "title": "StackSpec",
+   "type": "object"
+  },
+  "ToggleItem": {
+   "properties": {
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "icon": {
+     "default": "",
+     "title": "Icon",
+     "type": "string"
+    },
+    "highlight": {
+     "default": false,
+     "title": "Highlight",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "label"
+   ],
+   "title": "ToggleItem",
+   "type": "object"
+  },
+  "TogglesOp": {
+   "properties": {
+    "op": {
+     "enum": [
+      "on",
+      "off",
+      "highlight"
+     ],
+     "title": "Op",
+     "type": "string"
+    },
+    "i": {
+     "title": "I",
+     "type": "integer"
+    },
+    "at": {
+     "title": "At",
+     "type": "number"
+    }
+   },
+   "required": [
+    "op",
+    "i",
+    "at"
+   ],
+   "title": "TogglesOp",
+   "type": "object"
+  },
+  "TogglesSpec": {
+   "description": "A settings-style panel: rows of icon + label + switch; switches flip on at word times. `title` is the\nsmall header above the panel. The footage dims behind it.",
+   "properties": {
+    "template": {
+     "const": "toggles",
+     "title": "Template",
+     "type": "string"
+    },
+    "title": {
+     "default": "",
+     "title": "Title",
+     "type": "string"
+    },
+    "items": {
+     "items": {
+      "$ref": "#/$defs/ToggleItem"
+     },
+     "title": "Items",
+     "type": "array"
+    },
+    "ops": {
+     "items": {
+      "$ref": "#/$defs/TogglesOp"
+     },
+     "title": "Ops",
+     "type": "array"
+    }
+   },
+   "required": [
+    "template",
+    "items",
+    "ops"
+   ],
+   "title": "TogglesSpec",
    "type": "object"
   },
   "Word": {

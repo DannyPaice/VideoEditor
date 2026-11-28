@@ -108,12 +108,13 @@ def apply_pauses(video_id: str, segments, raw_words, words, decisions: planner.D
     return retimed, sum(s.src_end - s.src_start for s in segments)
 
 
-def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print) -> Path:
+def plan(raw: Path, notes: str | None = None, mode: str | None = None, fmt: str | None = None, log=print) -> Path:
     """mode: "api" (Claude API decides), "handoff" (Claude Code decides), "rules" (no AI).
 
-    Defaults to config.yaml `planning_mode`.
+    Defaults to config.yaml `planning_mode`. `fmt` overrides config.yaml `format` for this video.
     """
     cfg = config.load()
+    fmt = fmt or cfg["format"]
     mode = mode or cfg.get("planning_mode", "api")
     if mode not in MODES:
         raise ValueError(f"planning mode must be one of {MODES}, got {mode!r}")
@@ -146,7 +147,7 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print
     if mode == "handoff":
         decisions = handoff.read_decisions(ing.video_id, words)
         if decisions is None:
-            handoff.write_request(ing.video_id, words, assets, brief, notes)
+            handoff.write_request(ing.video_id, words, assets, brief, notes, fmt)
             raise AwaitingHandoff(
                 f"Request written to work/{ing.video_id}/handoff.md. In Claude Code run `/reel-handoff "
                 f"{ing.video_id}`, then re-run `reel plan {ing.video_id} --handoff`.")
@@ -154,7 +155,7 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print
     elif mode == "api":
         log("• planning edit with Claude")
         try:
-            decisions = planner.claude_decisions(words, assets, brief, notes)
+            decisions = planner.claude_decisions(words, assets, brief, notes, fmt)
         except claude.ClaudeUnavailable as e:
             log(f"  ! {e}; using rule-based planner")
     if decisions is None:
@@ -164,7 +165,7 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, log=print
         words, kept = apply_pauses(ing.video_id, segments, raw_words, words, decisions, ing.duration, log=log)
 
     custom = build_custom_graphics(ing.video_id, words, decisions, kept, mode=mode, log=log)
-    edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom)
+    edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom, fmt)
     path = config.work_dir(ing.video_id) / "edl.json"
     path.write_text(edl.model_dump_json(indent=1))
     briefs.set_status(ing.video_id, "planned")

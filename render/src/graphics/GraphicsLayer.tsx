@@ -7,6 +7,8 @@ import { BstGraphic } from "./BstGraphic";
 import { CodeGraphic } from "./CodeGraphic";
 import { FlowGraphic } from "./FlowGraphic";
 import { StackGraphic } from "./StackGraphic";
+import { ChipsGraphic } from "./ChipsGraphic";
+import { TogglesGraphic } from "./TogglesGraphic";
 import { FormatTheme, theme as defaultTheme } from "./primitives";
 import type { Theme } from "../formats/clean-bold-v1/theme";
 
@@ -21,6 +23,8 @@ const GraphicSwitch: React.FC<{ g: Graphic; len: number }> = ({ g, len }) => {
     case "code": return <CodeGraphic spec={g.spec} {...props} />;
     case "flow": return <FlowGraphic spec={g.spec} {...props} />;
     case "stack": return <StackGraphic spec={g.spec} {...props} />;
+    case "chips": return <ChipsGraphic spec={g.spec} {...props} />;
+    case "toggles": return <TogglesGraphic spec={g.spec} {...props} />;
     case "custom": {
       const C = generated[g.spec.component];
       return C ? <C spec={g.spec} {...props} /> : null; // missing component: skip rather than fail the render

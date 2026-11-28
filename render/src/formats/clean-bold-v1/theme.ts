@@ -4,6 +4,8 @@ import { loadFont } from "@remotion/google-fonts/Montserrat";
 
 import { loadFont as loadMono } from "@remotion/google-fonts/JetBrainsMono";
 
+import type { NotebookStyle } from "../extras";
+
 const { fontFamily } = loadFont("normal", { weights: ["800", "900"], subsets: ["latin"] });
 const { fontFamily: monoFamily } = loadMono("normal", { weights: ["500", "700"], subsets: ["latin"] });
 
@@ -64,4 +66,17 @@ export const theme = {
   },
 };
 
-export type Theme = typeof theme;
+// Formats may add optional extras on top of the clean-bold shape (absent = the original look).
+export type Theme = typeof theme & {
+  captions: typeof theme.captions & {
+    shadow?: string; // CSS text-shadow; used instead of the outline when stroke is 0
+    emphasisColors?: string[]; // emphasised words cycle through these instead of emphasisColor
+    playful?: boolean; // chunks tilt slightly and emphasised words wiggle
+    still?: boolean; // no caption animation at all (no pop-in, no emphasis scale), even with transitions on
+    emphasisFont?: string; // emphasised words switch to this font (e.g. a dramatic italic serif)
+    emphasisStyle?: "normal" | "italic";
+    emphasisWeight?: number;
+    emphasisScale?: number; // emphasised words are this much bigger (1 = same size)
+  };
+  notebook?: NotebookStyle;
+};

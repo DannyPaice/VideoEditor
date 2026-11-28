@@ -157,3 +157,70 @@ def test_decisions_without_zooms_or_pauses_still_parse():
     d = planner.Decisions.model_validate_json(
         '{"hook":"h","emphasis":[],"graphics":[],"broll":[],"popups":[],"sfx":[],"music":""}')
     assert d.zooms == [] and d.pauses == []
+
+
+def item(label="", icon="", style="dark", row=0, highlight=False):
+    return planner.ItemPick(label=label, icon=icon, style=style, row=row, highlight=highlight)
+
+
+def test_chips_pick_groups_rows_and_renumbers_ops():
+    ws = words_from("pinterest or the app store then a screenshot then your coding agent")
+    items = [item(icon="si:Pinterest", style="logo", row=1), item(icon="si:nope-not-a-brand", style="logo", row=1),
+             item("screenshot.png", "image", row=3), item("your coding agent", "Terminal", "accent", row=5)]
+    g = planner.graphic_from_pick(
+        gpick("chips", [op("reveal", 6, i=3), op("reveal", 9, i=5), op("pulse", 10, i=7)], to_word=11,
+              items=items, joiner="or"), ws, duration=10.0)
+    assert g.spec.template == "chips"
+    assert [len(r.items) for r in g.spec.rows] == [2, 1, 1] and g.spec.rows[0].joiner == "or"
+    assert g.spec.rows[0].items[0].icon == "si:pinterest"  # brand names are resolved to real slugs
+    assert g.spec.rows[0].items[1].icon == ""  # unknown brands are blanked, not passed through
+    assert g.spec.rows[2].items[0].icon == "terminal"
+    assert [(o.op, o.i) for o in g.spec.ops] == [("reveal", 1), ("reveal", 2)]  # row 7 doesn't exist
+
+
+def test_toggles_pick_keeps_items_and_drops_bad_ops():
+    ws = words_from("features social feed ai chat and the core feature")
+    items = [item("Social feed", "user"), item("AI chat", "message-square"), item("The core feature", highlight=True)]
+    g = planner.graphic_from_pick(
+        gpick("toggles", [op("on", 1, i=0), op("on", 3, i=1), op("on", 5, i=9), op("highlight", 7, i=2)],
+              to_word=8, items=items, title="Features"), ws, duration=10.0)
+    assert [i.label for i in g.spec.items] == ["Social feed", "AI chat", "The core feature"]
+    assert g.spec.items[2].highlight
+    assert [(o.op, o.i) for o in g.spec.ops] == [("on", 0), ("on", 1), ("highlight", 2)]
+
+
+def test_logo_stickers_may_overlap_and_unknown_brands_drop():
+    ws = words_from("one two three four five six seven eight nine ten")
+    d = decisions(
+        broll=[planner.BRollPick(asset="broll/server-rack.mp4", from_word=1, to_word=5, mode="split")],
+        popups=[planner.PopUpPick(kind="logo", content="GitHub", from_word=2, to_word=3, position="top-right"),
+                planner.PopUpPick(kind="logo", content="si:definitely-not-real", from_word=7, to_word=8,
+                                  position="top-left"),
+                planner.PopUpPick(kind="title", content="Start with a *pain point*", from_word=3, to_word=4,
+                                  position="top"),
+                planner.PopUpPick(kind="statement", content="big *line*", from_word=7, to_word=9, position="top")])
+    edl = planner.to_edl("t", "media/t.mp4", segs(4.0), ws, d)
+    kinds = [(p.kind, p.content) for p in edl.popups]
+    assert ("logo", "si:github") in kinds  # overlaps the b-roll but stickers don't claim time
+    assert all(c != "si:definitely-not-real" and c != "" for _, c in kinds)
+    assert ("title", "Start with a *pain point*") not in kinds  # a title is a real overlay: b-roll got there first
+    assert ("statement", "big *line*") in kinds
+
+
+def test_phone_needs_a_known_broll_or_overlay_asset():
+    ws = words_from("one two three four five six seven eight nine ten")
+    d = decisions(popups=[
+        planner.PopUpPick(kind="phone", content="broll/server-rack.mp4", from_word=1, to_word=3, position="top-right"),
+        planner.PopUpPick(kind="phone", content="overlays/missing.png", from_word=6, to_word=8, position="top-left")])
+    edl = planner.to_edl("t", "media/t.mp4", segs(4.0), ws, d)
+    assert [p.content for p in edl.popups] == ["broll/server-rack.mp4"]
+
+
+def test_format_override_and_prompt_hint():
+    ws = words_from("one two three four")
+    edl = planner.to_edl("t", "media/t.mp4", segs(2.0), ws, decisions(), fmt="notebook-v1")
+    assert edl.format == "notebook-v1"
+    assert planner.to_edl("t", "media/t.mp4", segs(2.0), words_from("a b"), decisions()).format != "notebook-v1"
+    prompt = planner.build_prompt(ws, ASSETS, None, None, fmt="notebook-v1")
+    assert "Visual format: notebook-v1" in prompt and "hand-drawn" in prompt
+    assert "hand-drawn" not in planner.build_prompt(ws, ASSETS, None, None, fmt="clean-bold-v2")

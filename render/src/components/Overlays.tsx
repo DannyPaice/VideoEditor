@@ -5,6 +5,7 @@ import {
 } from "remotion";
 import type { BRoll, Music, PopUp, SoundEffect } from "../edl.types";
 import type { Theme } from "../formats/clean-bold-v1/theme";
+import { LogoTile, stripMarks } from "./notebook/hand";
 
 const lib = (p: string) => staticFile(`library/${p}`);
 const f = (s: number, fps: number) => Math.round(s * fps);
@@ -68,17 +69,20 @@ const PopUpCard: React.FC<{ p: PopUp; theme: Theme; len: number }> = ({ p, theme
   const animate = theme.motion.transitions;
   const pop = animate ? spring({ frame, fps, config: { damping: 10, stiffness: 260, mass: 0.6 } }) : 1;
   const out = animate ? interpolate(frame, [len - 5, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
-  const top = { top: 0.14, center: 0.4, bottom: 0.52 }[p.position ?? "top"] * height;
+  const top = ({ top: 0.14, center: 0.4, bottom: 0.52 } as Record<string, number>)[p.position ?? "top"] ?? 0.14;
   const s = theme.popup;
   let body: React.ReactNode;
-  if (p.kind === "video") {
+  // Notebook-only kinds degrade gracefully here: phone -> plain media, logo -> tile, title/statement -> text card.
+  if (p.kind === "logo") {
+    body = <LogoTile slug={p.content} size={180} />;
+  } else if (p.kind === "video" || (p.kind === "phone" && !isStill(p.content))) {
     body = (
       <div style={{ width: 760, aspectRatio: "16 / 10", borderRadius: s.radius, overflow: "hidden",
         border: `8px solid ${s.accent}`, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
         <OffthreadVideo muted src={lib(p.content)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </div>
     );
-  } else if (p.kind === "image") {
+  } else if (p.kind === "image" || p.kind === "phone") {
     body = <Img src={lib(p.content)} style={{ maxWidth: 640, maxHeight: 520, borderRadius: s.radius }} />;
   } else if (p.kind === "emoji") {
     body = <span style={{ fontSize: s.fontSize * 2.2 }}>{p.content}</span>;
@@ -87,12 +91,12 @@ const PopUpCard: React.FC<{ p: PopUp; theme: Theme; len: number }> = ({ p, theme
       <div style={{ background: s.background, color: s.color, fontFamily: theme.font, fontWeight: 900,
         fontSize: s.fontSize, padding: "18px 40px", borderRadius: s.radius, borderBottom: `10px solid ${s.accent}`,
         textTransform: "uppercase", textAlign: "center", maxWidth: 900 }}>
-        {p.content}
+        {stripMarks(p.content)}
       </div>
     );
   }
   return (
-    <AbsoluteFill style={{ top, height: "auto", alignItems: "center" }}>
+    <AbsoluteFill style={{ top: top * height, height: "auto", alignItems: "center" }}>
       <div style={{ transform: `scale(${pop * out}) rotate(${(1 - pop) * -8}deg)` }}>{body}</div>
     </AbsoluteFill>
   );
@@ -127,7 +131,7 @@ export const Hook: React.FC<{ text: string; theme: Theme }> = ({ text, theme }) 
       <div style={{ background: theme.hook.background, color: theme.hook.color, fontFamily: theme.font,
         fontWeight: 900, fontSize: theme.hook.fontSize, padding: "16px 32px", borderRadius: 16, textAlign: "center",
         textTransform: "uppercase", lineHeight: 1.1, opacity: out, transform: `translateY(${(1 - inP) * -40}px)` }}>
-        {text}
+        {stripMarks(text)}
       </div>
     </AbsoluteFill>
   );

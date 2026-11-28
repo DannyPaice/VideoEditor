@@ -13,8 +13,9 @@ from typing import Literal
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from . import briefs, claude, config, library
-from .edl import (EDL, BRoll, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, Segment, SoundEffect, Word,
-                  Zoom)
+from .edl import (EDL, BRoll, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, PopUpPosition, Segment,
+                  SoundEffect, Word, Zoom)
+from .sources import logos
 
 
 class BRollPick(BaseModel):
@@ -25,11 +26,11 @@ class BRollPick(BaseModel):
 
 
 class PopUpPick(BaseModel):
-    kind: Literal["text", "emoji", "image", "video"]
+    kind: Literal["text", "emoji", "image", "video", "title", "statement", "logo", "phone"]
     content: str
     from_word: int
     to_word: int
-    position: Literal["top", "center", "bottom"]
+    position: PopUpPosition
 
 
 class SfxPick(BaseModel):
@@ -43,15 +44,28 @@ class GraphicOpPick(BaseModel):
     op: str
     at_word: int
     value: int | None = Field(description="bst: the value inserted/searched/highlighted/removed")
-    i: int | None = Field(description="array: position; stack: slot from bottom (blocked/highlight) or input token (cursor)")
+    i: int | None = Field(description="array: position; stack: slot from bottom (blocked/highlight) or input token "
+                          "(cursor); chips: row number; toggles: item index")
     j: int | None = Field(description="array: second position (compare/swap) or range end (mark)")
     label: str = Field(description="array pointer name, e.g. lo/mid/hi; stack push: the item's text; else empty")
     lines: list[int] = Field(description="code: 1-based line numbers; else empty")
     ids: list[str] = Field(description="flow: node ids (path order for traverse); else empty")
 
 
+class ItemPick(BaseModel):
+    """chips: one pill/logo (grouped into rows by `row`); toggles: one panel row."""
+
+    label: str = Field(default="", description="short text; empty for a logo chip")
+    icon: str = Field(default="", description="Lucide icon name (kebab-case, e.g. terminal, image, user, "
+                      "message-square, trophy, layout-grid, check, rocket) or si:<brand slug> (e.g. si:github)")
+    style: Literal["dark", "accent", "light", "logo"] = Field(
+        default="dark", description="chips: dark pill, accent (coloured) pill, light pill, or logo (icon-only app tile)")
+    row: int = Field(default=0, description="chips: row number, top to bottom (items sharing a row sit side by side)")
+    highlight: bool = Field(default=False, description="toggles: the row to single out (accent icon)")
+
+
 class GraphicPick(BaseModel):
-    template: Literal["bst", "array", "code", "flow", "stack", "custom"]
+    template: Literal["bst", "array", "code", "flow", "stack", "chips", "toggles", "custom"]
     title: str = Field(description="2-4 word card title")
     from_word: int
     to_word: int
@@ -64,6 +78,8 @@ class GraphicPick(BaseModel):
     nodes: list[FlowNode] = Field(description="flow: nodes; else empty")
     edges: list[FlowEdge] = Field(description="flow: edges; else empty")
     direction: Literal["lr", "tb"] = Field(default="lr", description="flow: lr (left-to-right) or tb (top-down); else lr")
+    items: list[ItemPick] = Field(default_factory=list, description="chips/toggles: the items; else empty")
+    joiner: str = Field(default="", description="chips: word between items sharing a row, e.g. 'or', '+'; else empty")
     ops: list[GraphicOpPick]
     description: str = Field(description="custom only: precisely what to draw and how it animates per beat")
 
@@ -99,7 +115,16 @@ Editing rules:
 - Each b-roll spans 1.5-4s of speech. Use "split" when the speaker is demonstrating or reacting, "full" otherwise. \
 Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s to be read.
 - Pop-ups reinforce a key number, term or punchline in 1-4 words; emoji pop-ups sparingly. image/video pop-ups \
-use overlays/ assets (logos, screenshots, short reaction or demo clips) as `content`. Never two overlays at once.
+use overlays/ assets (logos, screenshots, short reaction or demo clips) as `content`. Never two overlays at once \
+(logo stickers excepted). More pop-up kinds:
+  - title: a short headline card (2-6 words); wrap the key word in *asterisks* to highlight it, e.g. "Start with a *pain point*".
+  - statement: a big multi-line statement over dimmed footage (max ~12 words, one per reel at most); put line \
+breaks as \\n and *asterisks* around the accented words. Use it ONLY where the creator's brief explicitly asks for \
+a statement on a specific line (e.g. "Statement: ..."), on exactly that line; never on your own initiative.
+  - logo: a brand logo sticker when a tool/brand is named; `content` "si:<brand>" (e.g. si:github, si:notion, si:claude), \
+position top-left/top-right (or bottom-left/bottom-right). Stickers may overlap other overlays; 1-2s each.
+  - phone: a library screenshot or screen recording (broll/ or overlays/) shown inside a tilted phone frame, \
+position top-right or top-left; for app demos.
 - Emphasise ~1 word per sentence: numbers, the key term, or the payoff word.
 - SFX (whoosh/pop/click etc.) only on b-roll or pop-up entrances or on a graphic op's word (a push, pop, swap, \
 bump), and only if a suitable sfx asset exists.
@@ -122,10 +147,21 @@ fanning out to several; ops reveal(ids) / pulse(ids) / traverse(ids = path in or
 - stack: LIFO lane, bottom on the left. `style` boxes, or cars (a top-down driveway: cars drive in and out, \
 the first car in is stuck); optional `tokens` input row (e.g. brackets) with a cursor. Ops push(label) / pop / \
 blocked(i: slot from bottom, it bumps into the car behind it) / highlight(i; -1 clears) / cursor(i: token; -1 hides).
+- chips: a few short pills linked top-down by hand-drawn arrows, drawn straight on the footage. `items` (label, \
+icon, style dark|accent|light|logo, row); items sharing a `row` sit side by side joined by `joiner` (e.g. "or"); \
+max 4 rows, labels max ~20 characters, the final/most important row style accent. Ops reveal(i=row) / pulse(i=row). \
+Good for a process, a recipe or "X + Y -> Z".
+- toggles: a settings-style panel of 3-6 items (label, icon, optional highlight) with switches; `title` is a small \
+header like "Features". Ops on(i) / off(i) / highlight(i). Good for a list of features, rules or options.
 - custom: only if none of the above can show it; give a precise `description`, and ops with op="beat" marking \
 the words where the animation should advance. Custom graphics are expensive; prefer a template.
 Graphics take priority over b-roll and pop-ups; nothing else may overlap them. Never start a graphic in \
 the first 3 seconds (the hook title is on screen)."""
+
+
+NOTEBOOK_HINT = """ (playful, hand-drawn look). Prefer chips and toggles over the card templates where they fit, \
+use title pop-ups for section headlines and logo stickers when a tool is named, and write the hook with one \
+*highlighted* word."""
 
 
 def _word_line(words: list[Word]) -> str:
@@ -133,9 +169,10 @@ def _word_line(words: list[Word]) -> str:
 
 
 def build_prompt(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None,
-                 notes: str | None) -> str:
+                 notes: str | None, fmt: str | None = None) -> str:
     """The planning request. Shared by API mode and handoff mode so both decide from identical input."""
     cfg = config.load()
+    fmt = fmt or cfg["format"]
     prompt = f"""Transcript ({len(words)} words, {words[-1].end:.1f}s):
 {_word_line(words)}
 
@@ -143,7 +180,8 @@ Library:
 {library.compact_for_prompt(assets)}
 
 Limits: at most {cfg['claude']['max_graphics']} graphics, {cfg['claude']['max_broll']} b-roll and {cfg['claude']['max_popups']} pop-ups.
-Channel tone: {cfg['channel']['tone']}"""
+Channel tone: {cfg['channel']['tone']}
+Visual format: {fmt}{NOTEBOOK_HINT if fmt.startswith("notebook") else ""}"""
     if brief:
         prompt += f"\n\nCreator's brief (guidance only; the transcript is what was actually said):\n{brief.as_prompt()}"
     if notes:
@@ -152,8 +190,8 @@ Channel tone: {cfg['channel']['tone']}"""
 
 
 def claude_decisions(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None,
-                     notes: str | None) -> Decisions:
-    return claude.ask(build_prompt(words, assets, brief, notes), Decisions, system=SYSTEM, effort="high")
+                     notes: str | None, fmt: str | None = None) -> Decisions:
+    return claude.ask(build_prompt(words, assets, brief, notes, fmt), Decisions, system=SYSTEM, effort="high")
 
 
 def rule_decisions(words: list[Word], assets: list[library.Asset], brief: briefs.Brief | None) -> Decisions:
@@ -197,6 +235,14 @@ HOLD_AFTER_LAST_OP = 1.5  # keep the card up long enough to read the final state
 HOOK_SECONDS = 3.0  # matches theme.hook.seconds in the renderer
 
 
+def _icon(name: str) -> str:
+    """Normalise "si:<brand>" to a real Simple Icons slug ("" if unknown); Lucide names pass through."""
+    if not name.startswith("si:"):
+        return name.strip().lower()
+    icon = logos.resolve(name[3:])
+    return f"si:{icon['slug']}" if icon else ""
+
+
 def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
                       component: str | None = None) -> Graphic | None:
     """Pick (word indices) -> typed Graphic (seconds). None if the pick is unusable."""
@@ -223,6 +269,18 @@ def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
     elif p.template == "stack":
         spec = {**common, "style": p.style if p.style in ("boxes", "cars") else "boxes", "input": p.tokens,
                 "ops": [{"op": o.op, "label": o.label, "i": o.i, "at": at(o)} for o in ops]}
+    elif p.template == "chips":
+        row_ids = sorted({it.row for it in p.items})  # rows may be numbered loosely; renumber 0..n-1
+        rows = [{"items": [{"label": it.label, "icon": _icon(it.icon), "style": it.style}
+                           for it in p.items if it.row == r], "joiner": p.joiner} for r in row_ids]
+        renum = {r: k for k, r in enumerate(row_ids)}
+        spec = {**common, "rows": rows,
+                "ops": [{"op": o.op, "i": renum.get(o.i, -1), "at": at(o)} for o in ops if o.i in renum]}
+    elif p.template == "toggles":
+        spec = {**common, "items": [{"label": it.label, "icon": _icon(it.icon), "highlight": it.highlight}
+                                    for it in p.items],
+                "ops": [{"op": o.op, "i": o.i, "at": at(o)} for o in ops
+                        if o.i is not None and 0 <= o.i < len(p.items)]}
     else:  # custom: only usable once the graphics agent has produced a component
         if not component:
             return None
@@ -234,8 +292,9 @@ def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
 
 
 def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[Word], d: Decisions,
-           custom_components: dict[int, str] | None = None) -> EDL:
-    """`custom_components` maps the index of a custom pick in `d.graphics` to its generated component."""
+           custom_components: dict[int, str] | None = None, fmt: str | None = None) -> EDL:
+    """`custom_components` maps the index of a custom pick in `d.graphics` to its generated component.
+    `fmt` overrides config.yaml `format`."""
     cfg = config.load()
     duration = round(sum(s.src_end - s.src_start for s in segments), 3)
     known = {a.path: a.kind for a in library.load_index()}
@@ -271,9 +330,25 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
     popups = []
     for p in sorted(d.popups, key=lambda p: p.from_word):
         span = _span(words, p.from_word, p.to_word)
-        if span and free(*span) and (p.kind in ("text", "emoji") or known.get(p.content) == "overlays"):
+        if not span:
+            continue
+        content = p.content
+        if p.kind == "logo":
+            # Logo stickers are small and may sit on top of anything else, so they don't claim time.
+            content = _icon(content if content.startswith("si:") else f"si:{content}")
+            if content:
+                popups.append(PopUp(kind="logo", content=content, start=span[0], end=min(span[1], duration),
+                                    position=p.position))
+            continue
+        if p.kind in ("image", "video"):
+            ok = known.get(content) == "overlays"
+        elif p.kind == "phone":
+            ok = known.get(content) in ("overlays", "broll")  # screenshots and screen recordings
+        else:  # text, emoji, title, statement
+            ok = bool(content.strip())
+        if ok and free(*span):
             taken.append(span)
-            popups.append(PopUp(kind=p.kind, content=p.content, start=span[0], end=min(span[1], duration),
+            popups.append(PopUp(kind=p.kind, content=content, start=span[0], end=min(span[1], duration),
                                 position=p.position))
     sfx = [SoundEffect(asset=s.asset, start=words[s.at_word].start)
            for s in d.sfx if known.get(s.asset) == "sfx" and 0 <= s.at_word < len(words)]
@@ -292,6 +367,6 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
         zooms.append(Zoom(start=s, end=e, scale=min(max(z.scale, 1.0), 1.25)))
 
     out = cfg["output"]
-    return EDL(video_id=video_id, source=source_rel, format=cfg["format"], fps=out["fps"], width=out["width"],
+    return EDL(video_id=video_id, source=source_rel, format=fmt or cfg["format"], fps=out["fps"], width=out["width"],
                height=out["height"], duration=duration, hook=d.hook, segments=segments, words=words,
                broll=broll, popups=popups, sfx=sfx, graphics=graphics, zooms=zooms, music=music)
