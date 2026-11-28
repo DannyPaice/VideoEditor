@@ -39,3 +39,5 @@ Give each step a few minutes. Problem. Simplest fix. One sentence. Save this for
 Talking head, seated or standing somewhere quiet with good light. Clear audio matters most, because the cuts are based on the transcript. Calm and confident: you've just done this and you're passing on what worked. Hold up 1/2/3 fingers for each tip. Pause for a beat after each "Tip one/two/three"; the pause gets trimmed.
 
 Edit notes: use one flow graphic with three nodes, Problem → Simplest fix → One sentence, revealing each node on its tip and keeping it up through the recap. Emphasise "tech stack", "simplest" and "one sentence" in the captions. Use any hackathon event footage in the library as b-roll during the hook.
+
+Statement: "If you can't *pitch it* in one line, the judges *won't get it*" (the dimmed full-screen statement; only this line).
