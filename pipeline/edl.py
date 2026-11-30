@@ -241,6 +241,33 @@ class Zoom(BaseModel):
     scale: float = Field(1.1, ge=1.0, le=1.25)
 
 
+class Cover(BaseModel):
+    """The Reel's cover image (Explore page and profile grid): a clean speaker frame with a title card.
+
+    Rendered as a separate JPEG; it is never part of the video.
+    """
+
+    title: str = Field(min_length=1, description="Cover headline, ~3-6 words; *word* is highlighted")
+    time: float = Field(ge=0, description="Output-timeline second of the speaker frame used as the background")
+    source_time: float | None = Field(
+        None, ge=0, description="Raw-recording second to use instead of `time`; may be a moment cut from the edit")
+    # 270 keeps the tilted card's lowest corner inside the profile grid crop, which ends 240 px up.
+    card_bottom: int | None = Field(
+        None, ge=270, le=900, description="Px from the frame's bottom to the title card, when it covers the face")
+
+
+class ColdOpen(BaseModel):
+    """A silent clip shown before the first word, usually the result the video promises.
+
+    It occupies the start of the output timeline, so the first speaker segment begins at `duration`.
+    """
+
+    asset: str = Field(description="Path relative to library/")
+    duration: float = Field(ge=0.5, le=3.0)
+    start_from: float = Field(0.0, ge=0, description="Second of the clip to start playing from")
+    fit: Literal["full", "card"] = "full"  # card: landscape media shown whole over a blurred copy of itself
+
+
 class EDL(BaseModel):
     schema_version: int = SCHEMA_VERSION
     video_id: str
@@ -259,12 +286,18 @@ class EDL(BaseModel):
     graphics: list[Graphic] = []
     zooms: list[Zoom] = []
     music: Music | None = None
+    cover: Cover | None = None
+    cold_open: ColdOpen | None = None
 
     @model_validator(mode="after")
     def _check_bounds(self) -> EDL:
         for item in [*self.broll, *self.popups, *self.graphics, *self.zooms]:
             if not (0 <= item.start < item.end <= self.duration + 0.05):
                 raise ValueError(f"{type(item).__name__} {item.start}-{item.end} outside 0-{self.duration}")
+        if self.cold_open and self.cold_open.duration >= self.duration:
+            raise ValueError("Cold open is longer than the video")
+        if self.cover and self.cover.time > self.duration:
+            raise ValueError(f"Cover frame at {self.cover.time} outside 0-{self.duration}")
         for s in self.sfx:
             if not 0 <= s.start <= self.duration:
                 raise ValueError(f"Sfx at {s.start} outside 0-{self.duration}")

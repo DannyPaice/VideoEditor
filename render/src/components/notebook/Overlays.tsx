@@ -46,13 +46,13 @@ export const TitleCard: React.FC<{ text: string; theme: Theme; fontSize: number;
   );
 };
 
-export const NotebookHook: React.FC<{ text: string; theme: Theme }> = ({ text, theme }) => {
+export const NotebookHook: React.FC<{ text: string; theme: Theme; lead?: number }> = ({ text, theme, lead = 0 }) => {
   const { fps, height } = useVideoConfig();
-  const len = theme.hook.seconds * fps;
+  const len = Math.round((theme.hook.seconds + lead) * fps); // `lead`: the cold open's length
   const { pop, out, frame } = useBounce(len);
   if (!text || frame >= len) return null;
   return (
-    <AbsoluteFill style={{ top: height * 0.07, height: "auto", alignItems: "center", padding: "0 50px" }}>
+    <AbsoluteFill style={{ top: height * (theme.layout.safeTop ?? 0.07), height: "auto", alignItems: "center", padding: "0 50px" }}>
       <div style={{ opacity: out, transform: `translateY(${(1 - pop) * -80}px) scale(${0.8 + 0.2 * pop})` }}>
         <TitleCard text={text} theme={theme} fontSize={theme.hook.fontSize} tilt={-2} frame={frame} fps={fps} />
       </div>

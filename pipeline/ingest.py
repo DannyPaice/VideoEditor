@@ -32,6 +32,17 @@ def probe(path: Path) -> dict:
     return json.loads(out)
 
 
+def display_size(path: Path) -> tuple[int, int] | None:
+    """Width and height as shown: phone clips are often stored sideways with a rotation flag."""
+    try:
+        stream = next(s for s in probe(path)["streams"] if s.get("codec_type") == "video")
+        w, h = stream["width"], stream["height"]
+        rotation = next((abs(int(d["rotation"])) for d in stream.get("side_data_list", []) if "rotation" in d), 0)
+        return (h, w) if rotation % 180 == 90 else (w, h)
+    except (subprocess.CalledProcessError, StopIteration, KeyError, ValueError, FileNotFoundError):
+        return None
+
+
 def _run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, capture_output=True)
 

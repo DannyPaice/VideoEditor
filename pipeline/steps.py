@@ -6,11 +6,11 @@ import json
 import subprocess
 from pathlib import Path
 
-from . import briefs, claude, config, deadspace, handoff, library, planner
+from . import audio, briefs, claude, config, deadspace, handoff, jumps as jumps_mod, library, planner, review
 from .handoff import AwaitingHandoff, HandoffInvalid  # noqa: F401  (re-exported for the CLI)
 from .sources import candidates, needs as needs_mod
 from .edl import EDL
-from .ingest import ingest, video_id_for
+from .ingest import ingest, probe, video_id_for
 from .timeline import remap_words
 from .transcribe import transcribe
 
@@ -85,13 +85,13 @@ def build_custom_graphics(video_id: str, words, decisions: planner.Decisions, du
 
 
 def apply_pauses(video_id: str, segments, raw_words, words, decisions: planner.Decisions, duration: float,
-                 log=print):
+                 silences=None, jumps=(), log=print):
     """Restore the requested beats of cut silence. Returns the re-timed words and new output duration.
 
     Word indices are unchanged, so every decision still points at the same words; only their times move.
     """
     before = [s.model_copy() for s in segments]
-    added = deadspace.add_pauses(segments, raw_words, words, decisions.pauses, duration)
+    added = deadspace.add_pauses(segments, raw_words, words, decisions.pauses, duration, silences, jumps)
     retimed = remap_words(raw_words, segments)
     if len(retimed) != len(words):  # can't happen by construction; never misapply indices if it does
         segments[:] = before
@@ -126,8 +126,19 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, fmt: str 
         log(f"• paired with brief: {brief.path.name}")
 
     log("• transcribe")
-    raw_words = deadspace.clamp_to_silences(transcribe(ing.wav), deadspace.detect_silences(ing.wav))
+    silences = deadspace.detect_silences(ing.wav)
+    raw_words = deadspace.clamp_to_silences(transcribe(ing.wav), silences)
     segments = deadspace.keep_ranges(raw_words, ing.duration, **cfg["deadspace"])
+    jump_times: list[float] = []
+    jump_cfg = cfg.get("edit", {}).get("jumps", {})
+    if jump_cfg.get("enabled"):
+        log("• checking the footage for jumps")
+        fps = cfg["output"]["fps"]
+        frames = jumps_mod.detect(ing.master)
+        jump_times = [f / fps for f in frames]
+        segments, notes_found = jumps_mod.apply(segments, frames, silences, raw_words, fps, jump_cfg.get("edge_s", 0.5))
+        for line in notes_found:
+            log(f"  {line}")
     # Alternate punch-in on every cut so jump cuts read as intentional (off when zooms are placed deliberately).
     if cfg.get("edit", {}).get("alternate_cut_zoom", True):
         for i, s in enumerate(segments):
@@ -162,12 +173,16 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, fmt: str 
         decisions = planner.rule_decisions(words, assets, brief)
 
     if decisions.pauses:
-        words, kept = apply_pauses(ing.video_id, segments, raw_words, words, decisions, ing.duration, log=log)
+        words, kept = apply_pauses(ing.video_id, segments, raw_words, words, decisions, ing.duration, silences,
+                                   jump_times, log=log)
 
     custom = build_custom_graphics(ing.video_id, words, decisions, kept, mode=mode, log=log)
-    edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom, fmt)
+    edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom, fmt,
+                         cover_title=brief.cover if brief else "")
     path = config.work_dir(ing.video_id) / "edl.json"
     path.write_text(edl.model_dump_json(indent=1))
+    gap_at, gap = review.longest_gap([t for t, _ in review.visual_events(edl)], edl.duration)
+    log(f"• longest stretch with nothing new on screen (cuts and slow push-in aside): {gap:.1f}s from {gap_at:.1f}s")
     briefs.set_status(ing.video_id, "planned")
     log(f"• {len(edl.graphics)} graphics, {len(edl.broll)} b-roll, {len(edl.popups)} pop-ups, {len(edl.sfx)} sfx, "
         f"{len(edl.zooms)} zooms ({edl.duration:.1f}s) → {path.relative_to(config.ROOT)}")
@@ -198,6 +213,9 @@ def render(video_id: str, preview: bool = False, log=print) -> Path:
     subprocess.run(cmd, cwd=config.RENDER, check=True)
 
     if preview:
+        review.preview_stamp(video_id).write_text(review.edl_hash(edl))  # which edit this preview shows
+        if edl.cover:  # plans made before covers existed render exactly as before
+            render_cover(video_id, edl, wd / "cover.jpg", log=log)
         return raw_out
 
     # Platforms normalise loudness anyway; hitting their target ourselves avoids them squashing it.
@@ -205,11 +223,64 @@ def render(video_id: str, preview: bool = False, log=print) -> Path:
     config.OUT.mkdir(exist_ok=True)
     final = config.OUT / f"{video_id}.mp4"
     log(f"• loudness normalise to {lufs} LUFS")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw_out), "-c:v", "copy",
-                    "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "256k",
-                    "-movflags", "+faststart", str(final)], check=True)
+    audio.normalise(raw_out, final, lufs)
+    if edl.cover:
+        render_cover(video_id, edl, config.OUT / f"{video_id}.cover.jpg", log=log)
     briefs.set_status(video_id, "rendered")
     return final
+
+
+# Instagram's profile grid shows only the centred 3:4 area of a 9:16 cover.
+GRID_RATIO = 3 / 4
+
+
+def render_cover(video_id: str, edl: EDL, out: Path, log=print) -> tuple[Path, Path]:
+    """The cover JPEG, plus a copy cropped to what the profile grid shows (saved in work/ for checking)."""
+    if not edl.cover:
+        raise ValueError(f"'{video_id}' has no cover in its edit plan")
+    wd = config.work_dir(video_id)
+    props = wd / "cover-props.json"
+    props.write_text(json.dumps({"edl": edl.model_dump(mode="json")}))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    log(f"• rendering cover → {out.relative_to(config.ROOT)}")
+    subprocess.run(["npx", "remotion", "still", "src/index.ts", "Cover", str(out.resolve()), f"--props={props}",
+                    "--image-format=jpeg", "--jpeg-quality=95", "--log=error"], cwd=config.RENDER, check=True)
+    grid = wd / "cover.grid.jpg"
+    height = round(edl.width / GRID_RATIO)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(out),
+                    "-vf", f"crop={edl.width}:{height}:0:{(edl.height - height) // 2}", "-q:v", "2", str(grid)],
+                   check=True)
+    return out, grid
+
+
+def set_cover(video_id: str, title: str | None = None, time: float | None = None,
+              raw_time: float | None = None, card_bottom: int | None = None) -> EDL:
+    """Change the cover's title or frame in edl.json without re-planning.
+
+    `time` is a second of the edited video; `raw_time` is a second of the raw recording, which also reaches
+    pauses the edit cut out. With neither, the current frame is kept.
+    """
+    if time is not None and raw_time is not None:
+        raise ValueError("Use --time or --raw-time, not both")
+    edl = load_edl(video_id)
+    if raw_time is not None:
+        length = float(probe(config.RENDER / "public" / edl.source)["format"]["duration"])
+        if not 0 <= raw_time <= length - 1 / edl.fps:
+            raise ValueError(f"--raw-time must be between 0 and {length - 1 / edl.fps:.2f}")
+    current = edl.cover or planner.cover_from_pick(None, edl.hook, edl.words, edl.duration)
+    new_title = title if title is not None else (current.title if current else "")
+    if not new_title.strip():
+        raise ValueError("The cover needs a title (--title)")
+    new_time = time if time is not None else (current.time if current else 1.0)
+    data = edl.model_dump(mode="json")
+    source_time = raw_time if raw_time is not None else None if time is not None else (
+        current.source_time if current else None)
+    bottom = card_bottom if card_bottom is not None else (current.card_bottom if current else None)
+    data["cover"] = {"title": new_title.replace("\\n", "\n"), "time": new_time, "source_time": source_time,
+                     "card_bottom": bottom}
+    updated = EDL.model_validate(data)
+    (config.WORK / video_id / "edl.json").write_text(updated.model_dump_json(indent=1))
+    return updated
 
 
 def export_schema() -> Path:

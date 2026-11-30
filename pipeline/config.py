@@ -14,6 +14,7 @@ INBOX = ROOT / "inbox"
 WORK = ROOT / "work"
 OUT = ROOT / "out"
 BRIEFS = ROOT / "briefs"
+REVIEWS = ROOT / "reviews"  # review log, real post results, lessons
 LIBRARY = ROOT / "library"
 RENDER = ROOT / "render"
 CONFIG_FILE = ROOT / "config.yaml"

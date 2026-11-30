@@ -25,7 +25,12 @@ API would have, so `reel plan <id> --handoff` (or `reel ideas --handoff`) can co
    - Every index (`from_word`, `to_word`, `at_word`, `emphasis`) refers to the `[n]` numbers in the transcript.
    - Put each graphic op on the word where the speaker says that step.
    - Use only asset paths that appear verbatim in the library list.
-   - Nothing in the first 3 seconds except captions, and overlays must not overlap.
+   - Nothing in the first 3 seconds of speech except captions, and overlays must not overlap.
+   - If the brief names a cold open clip, set `cold_open` (watch the clip first: `start_from` is where the moment
+     worth seeing begins). Otherwise leave it null.
+   - Leave `sfx` empty unless you want a rare accent: the standard sounds are added for you.
+   - Before using a b-roll clip, look at a few of its frames and check it shows what the line says and nothing
+     private.
    - Fill every schema field. Use empty lists/strings or null where a field doesn't apply to the template.
    Then validate: `uv run python -c "from pipeline import handoff; handoff.check('<id>')"` and fix until OK.
 4. **Custom graphics** (only if you used `"template": "custom"`): write the component at the path the

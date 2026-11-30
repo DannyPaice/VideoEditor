@@ -6,6 +6,7 @@ import {
 import type { BRoll, Music, PopUp, SoundEffect } from "../edl.types";
 import type { Theme } from "../formats/clean-bold-v1/theme";
 import { LogoTile, stripMarks } from "./notebook/hand";
+import { cardBox } from "../graphics/primitives";
 
 const lib = (p: string) => staticFile(`library/${p}`);
 const f = (s: number, fps: number) => Math.round(s * fps);
@@ -24,8 +25,8 @@ const KenBurns: React.FC<{ src: string; len: number; index: number; still?: bool
 
 const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }> = ({ b, theme, len, index }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const animate = theme.motion.transitions;
+  const { fps, height } = useVideoConfig();
+  const animate = theme.motion.transitions && !theme.broll.cut;
   const inP = animate ? spring({ frame, fps, config: { damping: 18, stiffness: 180 } }) : 1;
   const out = animate ? interpolate(frame, [len - 4, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   const video = isStill(b.asset) ? (
@@ -36,7 +37,7 @@ const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }
   if (b.mode === "split") {
     const m = theme.broll.splitMargin;
     return (
-      <AbsoluteFill style={{ padding: m, height: `${theme.layout.topCard * 100}%`, opacity: out }}>
+      <AbsoluteFill style={{ ...cardBox({ ...theme, broll: { ...theme.broll, splitMargin: m } }, height), opacity: out }}>
         <div style={{ width: "100%", height: "100%", borderRadius: theme.broll.splitRadius, overflow: "hidden",
           transform: `translateY(${(1 - inP) * -60}px)`, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
           {video}
@@ -118,10 +119,11 @@ export const PopUpLayer: React.FC<{ items: PopUp[]; theme: Theme }> = ({ items, 
   );
 };
 
-export const Hook: React.FC<{ text: string; theme: Theme }> = ({ text, theme }) => {
+// `lead` is the cold open's length: the card is up from the first frame and stays for the usual time after speech starts.
+export const Hook: React.FC<{ text: string; theme: Theme; lead?: number }> = ({ text, theme, lead = 0 }) => {
   const frame = useCurrentFrame();
   const { fps, height } = useVideoConfig();
-  const len = theme.hook.seconds * fps;
+  const len = Math.round((theme.hook.seconds + lead) * fps);
   if (!text || frame >= len) return null;
   const animate = theme.motion.transitions;
   const inP = animate ? spring({ frame, fps, config: { damping: 14 } }) : 1;

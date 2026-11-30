@@ -225,3 +225,30 @@ def test_format_override_and_prompt_hint():
     prompt = planner.build_prompt(ws, ASSETS, None, None, fmt="notebook-v1")
     assert "Visual format: notebook-v1" in prompt and "hand-drawn" in prompt
     assert "hand-drawn" not in planner.build_prompt(ws, ASSETS, None, None, fmt="clean-bold-v2")
+
+
+def snap(start, end, cuts=(3.4, 6.0, 7.0, 15.0), duration=20.0):
+    return planner.snap_zoom(start, end, list(cuts), duration, 0.75, 30)
+
+
+def on_frame(cut):
+    return (int(cut * 30 + 0.5) - 0.5) / 30
+
+
+def test_zoom_just_after_a_cut_moves_onto_it_and_ends_on_a_cut():
+    assert snap(3.52, 4.3) == (on_frame(3.4), on_frame(6.0))
+    # frame arithmetic: the zoom is on from the cut's first frame and off from the next cut's first frame
+    s, e = snap(3.52, 4.3)
+    assert [s <= f / 30 < e for f in (101, 102, 179, 180)] == [False, True, True, False]
+
+
+def test_zoom_with_no_cut_nearby_is_left_alone():
+    assert snap(10.0, 12.0) == (10.0, 12.0)
+    assert planner.snap_zoom(0.1, 1.0, [], 20.0, 0.75, 30) == (0.1, 1.0)
+    assert planner.snap_zoom(3.5, 4.3, [3.4], 20.0, 0, 30) == (3.5, 4.3)
+
+
+def test_zoom_is_not_stretched_too_far_and_may_end_with_the_video():
+    assert snap(7.1, 8.0) == (on_frame(7.0), 8.0)  # the next cut is 8s later: too long to hold
+    assert snap(15.1, 16.0, duration=17.2) == (on_frame(15.0), 17.2)
+    assert snap(1.0, 3.2) == (1.0, on_frame(3.4))  # only the end is near a cut

@@ -28,19 +28,27 @@ export const springAt = (t: number, at: number, fps: number, stiff = 200) =>
 
 export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
+/** Where a top card goes. Formats with `safeTop` keep it below the app's top bar and above the face. */
+export const cardBox = (fmt: Theme, height: number): React.CSSProperties => {
+  const { safeTop, cardBottom, topCard } = fmt.layout;
+  return safeTop === undefined || cardBottom === undefined
+    ? { padding: fmt.broll.splitMargin, height: `${topCard * 100}%` }
+    : { top: safeTop * height, height: (cardBottom - safeTop) * height, padding: `0 ${fmt.broll.splitMargin}px` };
+};
+
 /** Top-half card (speaker stays visible below). Same geometry as split-mode b-roll. */
 export const GraphicCard: React.FC<{ title?: string; len: number; viewH?: number; children: React.ReactNode }> = ({
   title, len, viewH = VIEW.h, children,
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, height } = useVideoConfig();
   const fmt = useFormatTheme();
   const g = theme.graphics;
   const animate = fmt.motion.transitions;
   const inP = animate ? spring({ frame, fps, config: { damping: 18, stiffness: 180 } }) : 1;
   const out = animate ? interpolate(frame, [len - 6, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   return (
-    <AbsoluteFill style={{ padding: fmt.broll.splitMargin, height: `${fmt.layout.topCard * 100}%`, opacity: out }}>
+    <AbsoluteFill style={{ ...cardBox(fmt, height), opacity: out }}>
       <div style={{
         width: "100%", height: "100%", background: g.cardBg, borderRadius: theme.broll.splitRadius,
         boxShadow: "0 20px 60px rgba(0,0,0,.55)", display: "flex", flexDirection: "column", overflow: "hidden",

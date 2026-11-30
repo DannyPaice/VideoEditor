@@ -12,9 +12,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from . import briefs, claude, config, library
-from .edl import (EDL, BRoll, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, PopUpPosition, Segment,
+from . import briefs, claude, config, library, retention, review, sound
+from .edl import (EDL, BRoll, ColdOpen, Cover, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, PopUpPosition, Segment,
                   SoundEffect, Word, Zoom)
+from .retention import MAX_ZOOM, MIN_ZOOM, snap_zoom  # noqa: F401  (re-exported)
 from .sources import logos
 
 
@@ -95,6 +96,16 @@ class PausePick(BaseModel):
     seconds: float = Field(description="Extra beat of silence to restore after this word, 0.3-1.0")
 
 
+class CoverPick(BaseModel):
+    title: str = Field(description="Cover headline, 3-6 words, one *highlighted* word")
+    at_word: int = Field(description="Word during which the speaker frame for the cover is taken")
+
+
+class ColdOpenPick(BaseModel):
+    asset: str = Field(description="The library clip the brief names as the cold open")
+    start_from: float = Field(0.0, description="Second of the clip where the moment worth seeing begins")
+
+
 class Decisions(BaseModel):
     hook: str = Field(description="On-screen title for the first ~3s, max 8 words")
     emphasis: list[int] = Field(description="Indices of words to highlight in captions")
@@ -105,15 +116,27 @@ class Decisions(BaseModel):
     music: str = Field(description="music/ asset path, or empty string for none")
     zooms: list[ZoomPick] = Field(default_factory=list, description="Instant punch-ins on key lines; may be empty")
     pauses: list[PausePick] = Field(default_factory=list, description="Beats restored after words; may be empty")
+    cover: CoverPick | None = Field(None, description="The Reel's cover image for the Explore page and profile grid")
+    cold_open: ColdOpenPick | None = Field(None, description="Only when the brief names a cold open clip; else null")
 
 
 SYSTEM = """You are the editor for a short-form channel about building with AI, side projects and startups. You receive a word-indexed transcript of a \
 talking-head reel (already trimmed of silences) and an asset library. Decide the edit by referencing word indices.
 
 Editing rules:
-- Keep the speaker's face visible for the first 3 seconds and the final CTA; b-roll goes on concrete nouns/actions.
-- Each b-roll spans 1.5-4s of speech. Use "split" when the speaker is demonstrating or reacting, "full" otherwise. \
-Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s to be read.
+- Keep the speaker's face visible for the first 3 seconds of speech and the final CTA; b-roll goes on concrete \
+nouns/actions.
+- Pace: put something new on screen about every 3 seconds. In order of preference: proof footage, a graphic step or \
+highlight as the speaker refers to it, a pop-up, a zoom. The editor adds punch-ins on cuts in any long stretch you \
+leave, and the format pushes in slowly on long takes, so never add a filler overlay just to fill time.
+- Proof: show, don't just say. When the brief's recording list ties a clip to a line, use that clip on that line (the \
+list is your only description of what a clip shows; never use a clip for something it doesn't show).
+- Each b-roll spans 1.5-5s of speech. "split" is a wide card above the speaker: only for landscape clips. Portrait \
+clips go "full" (or in a phone pop-up). Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s \
+to be read.
+- Cold open: a silent ~1s clip of the result, shown before the first word. Set `cold_open` ONLY when the brief names \
+one (e.g. "Cold open: `file.mov`") and that file is in the library; otherwise null. It is added before the \
+transcript, so it doesn't use any words and doesn't count towards overlay limits.
 - Pop-ups reinforce a key number, term or punchline in 1-4 words; emoji pop-ups sparingly. image/video pop-ups \
 use overlays/ assets (logos, screenshots, short reaction or demo clips) as `content`. Never two overlays at once \
 (logo stickers excepted). More pop-up kinds:
@@ -126,13 +149,22 @@ position top-left/top-right (or bottom-left/bottom-right). Stickers may overlap 
   - phone: a library screenshot or screen recording (broll/ or overlays/) shown inside a tilted phone frame, \
 position top-right or top-left; for app demos.
 - Emphasise ~1 word per sentence: numbers, the key term, or the payoff word.
-- SFX (whoosh/pop/click etc.) only on b-roll or pop-up entrances or on a graphic op's word (a push, pop, swap, \
-bump), and only if a suitable sfx asset exists.
+- SFX: the editor already adds the same sounds for every graphic, b-roll, pop-up and graphic step. Add an sfx only \
+as a rare accent with a different sound (e.g. a thud on the one payoff line, or one the brief asks for); usually \
+leave the list empty.
 - Only use asset paths that appear in the library list verbatim. Fewer, well-placed edits beat many.
 - Zooms: an instant slight punch-in (scale 1.08-1.15) on the speaker for a key line, e.g. a tip's headline or \
-the payoff, held for that phrase (1-4s). Only where the speaker is visible (not under full b-roll); a few per reel.
+the payoff, held for that phrase (1-4s). Only where the speaker is visible (not under full b-roll); a few per reel. \
+A zoom must be part of a cut, never start straight after one: edges near a cut are moved onto it automatically.
 - Pauses: if a cut lands too fast before a new section (e.g. right before "Tip two"), restore a beat (0.3-1.0s) \
-after the last word of the previous section. Only works where a silence was cut; use sparingly.
+after the last word of the previous section. Only works where a silence was cut; use sparingly, and never so that \
+one gap sounds noticeably longer than the others.
+- Cover: the still image people see on the Explore page and profile grid before they press play. Write a 3-6 \
+word headline (about 30 characters at most) with one *highlighted* word. It should make a stranger curious \
+while only claiming what the video delivers; make it a different line from the hook title where you can. If the \
+brief gives a cover title, use it verbatim. `at_word` picks the frame of the speaker used behind it: a word \
+where they are likely facing the camera with energy, such as the payoff or an emphasised word, not the very \
+start or end of the video.
 
 Explainer graphics (animated diagram in a card at the top; the speaker stays visible below). Use one only while \
 the speaker is explaining a concept that a diagram makes clearer, spanning that whole explanation (typically 4-12s). \
@@ -140,7 +172,10 @@ Every op's at_word is the word where the speaker says that step ("insert EIGHT",
 - bst: ops insert/search/highlight/remove with `value`. Build the tree with inserts first, then search.
 - array: `values` + `style`; ops compare(i,j) / swap(i,j) / mark(i[,j] range, e.g. sorted) / pointer(i,label; \
 i=-1 removes) / split(i: gap after i). Positions refer to the array as it is at that moment.
-- code: `language`, `code` (short, readable at phone size); ops type(lines) to reveal, highlight(lines).
+- code: `language`, `code` (short, readable at phone size: aim for at most 7 lines of 32 characters; in markdown, \
+a line starting "# " is shown as a coloured section label); ops type(lines) to reveal, highlight(lines) to point at \
+lines when the speaker goes back to them, highlight with empty lines to light everything again. The newest typed \
+lines are picked out automatically.
 - flow: `nodes` (id,label,kind client|server|db|queue|plain; first node is the entry point), `edges` (source,target,label); \
 `direction` lr for pipelines/request flows, tb (top-down, max 3 layers, short labels) for hierarchies or one node \
 fanning out to several; ops reveal(ids) / pulse(ids) / traverse(ids = path in order; may go back up an edge).
@@ -155,6 +190,9 @@ Good for a process, a recipe or "X + Y -> Z".
 header like "Features". Ops on(i) / off(i) / highlight(i). Good for a list of features, rules or options.
 - custom: only if none of the above can show it; give a precise `description`, and ops with op="beat" marking \
 the words where the animation should advance. Custom graphics are expensive; prefer a template.
+Follow the speech: use highlight (code, toggles) and pulse (chips, flow) when the speaker refers back to an item. \
+Whatever a call to action asks viewers to save must be fully lit and on screen during that ask: keep that graphic's \
+to_word on the last word.
 Graphics take priority over b-roll and pop-ups; nothing else may overlap them. Never start a graphic in \
 the first 3 seconds (the hook title is on screen)."""
 
@@ -184,6 +222,7 @@ Channel tone: {cfg['channel']['tone']}
 Visual format: {fmt}{NOTEBOOK_HINT if fmt.startswith("notebook") else ""}"""
     if brief:
         prompt += f"\n\nCreator's brief (guidance only; the transcript is what was actually said):\n{brief.as_prompt()}"
+    prompt += review.lessons_for_prompt("edit")
     if notes:
         prompt += f"\n\nRevision notes from the creator (follow these): {notes}"
     return prompt
@@ -230,7 +269,25 @@ def _span(words: list[Word], a: int, b: int) -> tuple[float, float] | None:
     return words[a].start, max(words[b].end, words[a].start + 0.8)
 
 
+def cover_from_pick(pick: CoverPick | None, hook: str, words: list[Word], duration: float,
+                    brief_title: str = "") -> Cover | None:
+    """Title: the brief's, else the planner's, else the hook. Frame: the middle of the picked word.
+
+    An unusable word index falls back to the first emphasised word, then to one second in.
+    """
+    title = (brief_title or (pick.title if pick else "") or hook).strip()
+    if not title:
+        return None
+    if pick and 0 <= pick.at_word < len(words):
+        word = words[pick.at_word]
+    else:
+        word = next((w for w in words if w.emphasis), None)
+    time = (word.start + word.end) / 2 if word else 1.0
+    return Cover(title=title, time=round(min(max(time, 0.0), max(duration - 0.1, 0.0)), 3))
+
+
 _SPEC = TypeAdapter(GraphicSpec)
+HOLD_TO_END = 0.6  # a graphic ending this close to the end of the video stays up until it ends
 HOLD_AFTER_LAST_OP = 1.5  # keep the card up long enough to read the final state
 HOOK_SECONDS = 3.0  # matches theme.hook.seconds in the renderer
 
@@ -291,13 +348,30 @@ def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
         return None
 
 
+def cold_open_from_pick(pick: ColdOpenPick | None, assets: dict, seconds: float, fps: int) -> ColdOpen | None:
+    """None unless the clip is a usable library visual with at least half a second to show."""
+    asset = assets.get(pick.asset) if pick else None
+    if not asset or asset.kind not in ("broll", "overlays") or seconds <= 0:
+        return None
+    still = asset.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))
+    start = 0.0 if still else max(pick.start_from, 0.0)
+    length = seconds if still else min(seconds, asset.duration - start)
+    length = int(length * fps) / fps  # whole frames, so speech starts exactly where the clip ends
+    if length < 0.5:
+        return None
+    fit = "card" if asset.shape in ("landscape", "square") else "full"
+    return ColdOpen(asset=asset.path, duration=round(length, 4), start_from=round(start, 3), fit=fit)
+
+
 def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[Word], d: Decisions,
-           custom_components: dict[int, str] | None = None, fmt: str | None = None) -> EDL:
+           custom_components: dict[int, str] | None = None, fmt: str | None = None,
+           cover_title: str = "") -> EDL:
     """`custom_components` maps the index of a custom pick in `d.graphics` to its generated component.
     `fmt` overrides config.yaml `format`."""
     cfg = config.load()
     duration = round(sum(s.src_end - s.src_start for s in segments), 3)
-    known = {a.path: a.kind for a in library.load_index()}
+    assets = {a.path: a for a in library.load_index()}
+    known = {path: a.kind for path, a in assets.items()}
 
     for i in d.emphasis:
         if 0 <= i < len(words):
@@ -316,6 +390,8 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
         g = graphic_from_pick(p, words, duration, (custom_components or {}).get(idx))
         if g and g.start < HOOK_SECONDS:  # hook title owns the top of the frame; slide the card in after it
             g = g.model_copy(update={"start": HOOK_SECONDS}) if g.end - HOOK_SECONDS >= 2.0 else None
+        if g and duration - g.end <= HOLD_TO_END:  # don't fade a card out just before the video stops
+            g = g.model_copy(update={"end": duration})
         if g and free(g.start, g.end):
             taken.append((g.start, g.end))
             graphics.append(g)
@@ -326,6 +402,8 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
         if span and known.get(p.asset) == "broll" and free(*span):
             taken.append(span)
             mode = "split" if "/fetched/screenshot/" in p.asset else p.mode  # full-frame crop cuts page text
+            if assets[p.asset].shape == "portrait":
+                mode = "full"  # the wide split card would crop a tall clip to a strip
             broll.append(BRoll(asset=p.asset, start=span[0], end=min(span[1], duration), mode=mode))
     popups = []
     for p in sorted(d.popups, key=lambda p: p.from_word):
@@ -357,16 +435,28 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
     # Punch-ins sit on the speaker layer, so they only clash with each other (and are pointless under full b-roll).
     zooms: list[Zoom] = []
     hidden = [(b.start, b.end) for b in broll if b.mode == "full"]
+    cuts = retention.cut_points(segments)
     for z in sorted(d.zooms, key=lambda z: z.from_word):
         span = _span(words, z.from_word, z.to_word)
         if not span:
             continue
-        s, e = span[0], min(span[1], duration)
+        s, e = snap_zoom(span[0], min(span[1], duration), cuts, duration,
+                         cfg.get("edit", {}).get("zoom_snap_s", 0.75), cfg["output"]["fps"])
         if any(s < ze and e > zs for zs, ze in [*((x.start, x.end) for x in zooms), *hidden]):
             continue
         zooms.append(Zoom(start=s, end=e, scale=min(max(z.scale, 1.0), 1.25)))
 
     out = cfg["output"]
-    return EDL(video_id=video_id, source=source_rel, format=fmt or cfg["format"], fps=out["fps"], width=out["width"],
-               height=out["height"], duration=duration, hook=d.hook, segments=segments, words=words,
-               broll=broll, popups=popups, sfx=sfx, graphics=graphics, zooms=zooms, music=music)
+    edl = EDL(video_id=video_id, source=source_rel, format=fmt or cfg["format"], fps=out["fps"], width=out["width"],
+              height=out["height"], duration=duration, hook=d.hook, segments=segments, words=words,
+              broll=broll, popups=popups, sfx=sfx, graphics=graphics, zooms=zooms, music=music,
+              cover=cover_from_pick(d.cover, d.hook, words, duration, cover_title))
+    edit_cfg = cfg.get("edit", {})
+    retention.fill_static(edl, lambda e: [t for t, _ in review.visual_events(e)],
+                          edit_cfg.get("max_static_s", 0), edit_cfg.get("auto_zoom_scale", 1.08))
+    cold = cold_open_from_pick(d.cold_open, assets, edit_cfg.get("cold_open_s", 0), out["fps"])
+    if cold:
+        edl = retention.add_cold_open(edl, cold)
+    edl.sfx = sound.design(edl, edl.sfx, cfg.get("sound", {}),
+                           {path for path, kind in known.items() if kind == "sfx"})
+    return edl

@@ -12,7 +12,45 @@
   "mtime_ns": 1795360394305846424,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
+ },
+ {
+  "path": "broll/before-after-comparison.mov",
+  "kind": "broll",
+  "tags": [
+   "before",
+   "after",
+   "comparison"
+  ],
+  "description": "",
+  "duration": 6.82,
+  "mtime_ns": 1795840308000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1080,
+  "height": 1920
+ },
+ {
+  "path": "broll/claude-handoff-interaction-sideon-view.mov",
+  "kind": "broll",
+  "tags": [
+   "claude",
+   "handoff",
+   "interaction",
+   "sideon",
+   "view"
+  ],
+  "description": "",
+  "duration": 7.49,
+  "mtime_ns": 1795836682000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 2160,
+  "height": 3840
  },
  {
   "path": "broll/commuting-bus-shot.MOV",
@@ -27,7 +65,9 @@
   "mtime_ns": 1795360169449028369,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
  },
  {
   "path": "broll/commuting-face-shot.MOV",
@@ -42,7 +82,9 @@
   "mtime_ns": 1795360131116368849,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
  },
  {
   "path": "broll/hackathon-audience-pan.MOV",
@@ -57,7 +99,9 @@
   "mtime_ns": 1795360377947778384,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
  },
  {
   "path": "broll/hackathon-bus-commute-face-shot.MOV",
@@ -74,7 +118,9 @@
   "mtime_ns": 1795360460731817536,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
  },
  {
   "path": "broll/hackathon-sunrise-timelapse.MOV",
@@ -89,7 +135,9 @@
   "mtime_ns": 1795360331602242022,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
  },
  {
   "path": "broll/hackathon-team-working-timelapse.MOV",
@@ -105,7 +153,44 @@
   "mtime_ns": 1795363044115042004,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
+ },
+ {
+  "path": "broll/remotion-studio-scrub-cropped.mov",
+  "kind": "broll",
+  "tags": [
+   "remotion",
+   "studio",
+   "scrub",
+   "cropped"
+  ],
+  "description": "",
+  "duration": 6.43,
+  "mtime_ns": 1796032358427207869,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1080,
+  "height": 1652
+ },
+ {
+  "path": "broll/transcript-json-scroll.mov",
+  "kind": "broll",
+  "tags": [
+   "transcript",
+   "json",
+   "scroll"
+  ],
+  "description": "",
+  "duration": 3.73,
+  "mtime_ns": 1795835899754276452,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1010,
+  "height": 1778
  },
  {
   "path": "broll/walking-face-shot.MOV",
@@ -120,7 +205,9 @@
   "mtime_ns": 1795360440207734814,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
  },
  {
   "path": "broll/working-frontview-timelapse.MOV",
@@ -135,7 +222,9 @@
   "mtime_ns": 1795360268314190119,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 1080,
+  "height": 1920
  },
  {
   "path": "sfx/aah-scream-reverb-meme-dramatic.mp3",
@@ -152,7 +241,9 @@
   "mtime_ns": 1795599325992319225,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/alarm-clock-ring-wake-up.mp3",
@@ -169,7 +260,9 @@
   "mtime_ns": 1795599326118082144,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/click-camera-shutter-screenshot.mp3",
@@ -185,7 +278,9 @@
   "mtime_ns": 1795599326214454768,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/click-mouse.mp3",
@@ -199,7 +294,9 @@
   "mtime_ns": 1795599326306051273,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/click-tick-ui-short.mp3",
@@ -215,7 +312,9 @@
   "mtime_ns": 1795599326396907738,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/discord-call-ringing-notification.mp3",
@@ -231,7 +330,9 @@
   "mtime_ns": 1795599326522167283,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/eating-bite-munch.mp3",
@@ -246,7 +347,9 @@
   "mtime_ns": 1795599326625503273,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/fart-meme-funny-1.mp3",
@@ -261,7 +364,9 @@
   "mtime_ns": 1795599326722769395,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/fart-meme-funny-2.mp3",
@@ -276,7 +381,9 @@
   "mtime_ns": 1795599326820454351,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/fart-meme-funny-short.mp3",
@@ -292,7 +399,9 @@
   "mtime_ns": 1795599326914847394,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/minecraft-villager-hmm-reaction-meme.mp3",
@@ -309,7 +418,9 @@
   "mtime_ns": 1795599327009987062,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/pop-popup-bubble.mp3",
@@ -324,7 +435,9 @@
   "mtime_ns": 1795599327102335316,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/riser-build-up-tension-reveal.mp3",
@@ -341,7 +454,9 @@
   "mtime_ns": 1795599327213942962,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/scrape-stone-drag.mp3",
@@ -356,7 +471,9 @@
   "mtime_ns": 1795599327312925707,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/stone-hit-knock.mp3",
@@ -371,7 +488,9 @@
   "mtime_ns": 1795599327410392163,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/thud-impact-heavy-1.mp3",
@@ -386,7 +505,9 @@
   "mtime_ns": 1795599327513321737,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/thud-impact-heavy-2.mp3",
@@ -401,7 +522,9 @@
   "mtime_ns": 1795599327619106723,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/waterphone-eerie-horror-suspense.mp3",
@@ -417,7 +540,9 @@
   "mtime_ns": 1795599327719985175,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/whoosh-swoosh-transition.mp3",
@@ -432,7 +557,9 @@
   "mtime_ns": 1795599327822415082,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
  },
  {
   "path": "sfx/wood-knock-hit.mp3",
@@ -447,6 +574,26 @@
   "mtime_ns": 1795599327916601501,
   "source": "user",
   "licence": "",
-  "origin": ""
+  "origin": "",
+  "width": 0,
+  "height": 0
+ },
+ {
+  "path": "overlays/dji-mic-mini-2-amazon.jpg",
+  "kind": "overlays",
+  "tags": [
+   "dji",
+   "mic",
+   "mini",
+   "amazon"
+  ],
+  "description": "",
+  "duration": 0.04,
+  "mtime_ns": 1795919559152350079,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 2000,
+  "height": 1219
  }
 ]

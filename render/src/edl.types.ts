@@ -132,6 +132,32 @@ export type Scale = number;
 export type Zooms = Zoom1[];
 export type Asset2 = string;
 export type Volume1 = number;
+/**
+ * Cover headline, ~3-6 words; *word* is highlighted
+ */
+export type Title8 = string;
+/**
+ * Output-timeline second of the speaker frame used as the background
+ */
+export type Time = number;
+/**
+ * Raw-recording second to use instead of `time`; may be a moment cut from the edit
+ */
+export type SourceTime = number | null;
+/**
+ * Px from the frame's bottom to the title card, when it covers the face
+ */
+export type CardBottom = number | null;
+/**
+ * Path relative to library/
+ */
+export type Asset3 = string;
+export type Duration1 = number;
+/**
+ * Second of the clip to start playing from
+ */
+export type StartFrom = number;
+export type Fit = "full" | "card";
 
 export interface EDL {
   schema_version?: SchemaVersion;
@@ -151,6 +177,8 @@ export interface EDL {
   graphics?: Graphics;
   zooms?: Zooms;
   music?: Music | null;
+  cover?: Cover | null;
+  cold_open?: ColdOpen | null;
 }
 /**
  * A kept range of the source video, laid end-to-end on the output timeline.
@@ -350,4 +378,26 @@ export interface Zoom1 {
 export interface Music {
   asset: Asset2;
   volume?: Volume1;
+}
+/**
+ * The Reel's cover image (Explore page and profile grid): a clean speaker frame with a title card.
+ *
+ * Rendered as a separate JPEG; it is never part of the video.
+ */
+export interface Cover {
+  title: Title8;
+  time: Time;
+  source_time?: SourceTime;
+  card_bottom?: CardBottom;
+}
+/**
+ * A silent clip shown before the first word, usually the result the video promises.
+ *
+ * It occupies the start of the output timeline, so the first speaker segment begins at `duration`.
+ */
+export interface ColdOpen {
+  asset: Asset3;
+  duration: Duration1;
+  start_from?: StartFrom;
+  fit?: Fit;
 }

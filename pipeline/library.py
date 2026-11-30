@@ -11,7 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from . import claude, config
-from .ingest import probe, publish_to_render
+from .ingest import display_size, probe, publish_to_render
 
 KINDS = {
     "broll": {".mp4", ".mov", ".m4v", ".webm", ".png", ".jpg", ".jpeg", ".webp"},
@@ -34,6 +34,14 @@ class Asset(BaseModel):
     source: str = "user"  # user | simple-icons | screenshot | imagen
     licence: str = ""
     origin: str = ""  # URL or generation prompt
+    width: int = 0  # as displayed; 0 for audio
+    height: int = 0
+
+    @property
+    def shape(self) -> str:
+        if not (self.width and self.height):
+            return ""
+        return "landscape" if self.width > self.height else "portrait" if self.height > self.width else "square"
 
 
 class _VisionTags(BaseModel):
@@ -102,6 +110,10 @@ def build_index(use_vision: bool = True) -> list[Asset]:
                 assets.append(Asset(path=rel, kind=kind, tags=tags, description=desc, duration=round(duration, 2),
                                     mtime_ns=mtime, source=p.get("source", "user"), licence=p.get("licence", ""),
                                     origin=p.get("origin", "")))
+            if kind in ("broll", "overlays") and not assets[-1].width:  # also fills in older entries
+                size = display_size(f)
+                if size:
+                    assets[-1].width, assets[-1].height = size
             publish_to_render(f, f"library/{rel}")
     INDEX.write_text(json.dumps([a.model_dump() for a in assets], indent=1))
     return assets
@@ -114,5 +126,6 @@ def compact_for_prompt(assets: list[Asset]) -> str:
         dur = f" {a.duration:.1f}s" if a.duration else ""
         desc = f" - {a.description}" if a.description else ""
         origin = f" (of: {a.origin})" if a.origin else ""
-        lines.append(f"[{a.kind}] {a.path}{dur}{origin} tags: {', '.join(a.tags)}{desc}")
+        shape = f" {a.shape}" if a.shape else ""
+        lines.append(f"[{a.kind}] {a.path}{dur}{shape}{origin} tags: {', '.join(a.tags)}{desc}")
     return "\n".join(lines) or "(library is empty)"

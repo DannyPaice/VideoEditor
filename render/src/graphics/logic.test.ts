@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrayState, bstState, chipsState, codeState, flowState, layoutBst, layoutFlow, searchPath, SEARCH_STEP, stackState, togglesState } from "./logic";
+import { arrayState, bstState, chipsState, codeState, flowState, layoutBst, layoutFlow, searchPath, SEARCH_STEP, stackState, togglesState, chipsFocus, codeFocus } from "./logic";
 
 const ins = (value: number, at: number) => ({ op: "insert" as const, value, at });
 
@@ -179,5 +179,26 @@ describe("toggles", () => {
     const s = togglesState(items, ops, 2);
     expect(s.highlight).toBe(2);
     expect(s.on).toEqual([false, false, false]);
+  });
+});
+
+describe("focus", () => {
+  const ops = [
+    { op: "type" as const, lines: [1], at: 1 },
+    { op: "type" as const, lines: [2, 3], at: 3 },
+    { op: "highlight" as const, lines: [1], at: 6 },
+    { op: "highlight" as const, lines: [], at: 8 },
+  ];
+  it("follows the latest step and lights everything on an empty highlight", () => {
+    expect([0.5, 1.5, 3.5, 6.5, 8.5].map((t) => codeFocus(ops, t, 2))).toEqual([[], [1], [2, 3], [1], []]);
+  });
+  it("releases after the final step so a finished prompt is fully lit", () => {
+    const typed = ops.slice(0, 2);
+    expect(codeFocus(typed, 4.9, 2)).toEqual([2, 3]);
+    expect(codeFocus(typed, 5.1, 2)).toEqual([]);
+  });
+  it("picks the chip row last revealed or pulsed", () => {
+    const chips = [{ op: "reveal" as const, i: 0, at: 1 }, { op: "reveal" as const, i: 1, at: 2 }, { op: "pulse" as const, i: 0, at: 4 }];
+    expect([0, 1.5, 2.5, 4.5, 7].map((t) => chipsFocus(2, chips, t, 2))).toEqual([-1, 0, 1, 0, -1]);
   });
 });

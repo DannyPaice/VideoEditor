@@ -19,7 +19,7 @@ export const TogglesGraphic: React.FC<GraphicProps<TogglesSpec>> = ({ spec, offs
   return (
     <AbsoluteFill style={{ opacity: out }}>
       <AbsoluteFill style={{ background: `rgba(0,0,0,${s.dim * Math.min(1, frame / 3)})` }} />
-      <AbsoluteFill style={{ top: 140, padding: "0 46px", height: "auto" }}>
+      <AbsoluteFill style={{ top: theme.layout.safeTop === undefined ? 140 : theme.layout.safeTop * 1920, padding: "0 46px", height: "auto" }}>
         {spec.title ? (
           <div style={{ fontFamily: s.display, fontWeight: s.weight, fontSize: 38, letterSpacing: 4, color: "rgba(255,255,255,.7)", margin: "0 0 12px 22px",
             textTransform: "uppercase", opacity: enter }}>

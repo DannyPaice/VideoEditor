@@ -19,7 +19,7 @@ channel:
   avoid: "interview-prep framing, pure CS trivia with no practical payoff, clickbait authority hooks, hustle-guru income claims"
   default_cta: "I'm building this in public. Follow along."
 
-format: notebook-v1 # folder under render/src/formats/ (bold Inter, one-word captions, playful overlays)
+format: notebook-v3 # folder under render/src/formats/ (2-3 word captions, lower cards with bigger text, slow push-in)
 
 # Who makes the edit decisions: api (Claude API, automatic, costs credits) | handoff (Claude Code
 # writes them, uses your subscription) | rules (no AI). Override per command with --api/--handoff/--rules.
@@ -38,8 +38,29 @@ deadspace:
   filler_words: [um, uh, erm, ah, hmm, uhh, umm]
   drop_repeated_words: true # "the the" -> "the"
 
+review:
+  auto: true # after every `reel preview`, build a review pack and ask Claude Code to review it (suggestions only)
+  briefs_auto: true # review briefs you've marked with `reel film <id>` when they're new or changed
+
 edit:
   alternate_cut_zoom: false # true: punch in on every other cut; false: only the planner's deliberate zooms
+  zoom_snap_s: 0.75 # a zoom edge this close to a cut moves onto it, so the zoom is part of the cut (0 = off)
+  max_static_s: 3.0 # longer than this with nothing new on screen gets a punch-in on a cut (0 = off)
+  auto_zoom_scale: 1.08
+  cold_open_s: 1.2 # silent clip of the result before the first word, when the brief names one (0 = off)
+  jumps: # splices already in the raw footage (from pausing or trimming while filming)
+    enabled: true
+    edge_s: 0.5 # this close to a cut, a jump is trimmed off (only if that removes silence); otherwise it becomes a cut
+
+# The same sound for the same kind of event in every reel. The planner only adds occasional accents.
+sound:
+  auto: true
+  min_gap_s: 0.6 # closer sounds are thinned, keeping the more important one
+  accent_volume: 0.4
+  palette:
+    section: { asset: sfx/whoosh-swoosh-transition.mp3, volume: 0.22 } # b-roll, graphics, cold open
+    popup: { asset: sfx/pop-popup-bubble.mp3, volume: 0.3 }
+    step: { asset: sfx/click-tick-ui-short.mp3, volume: 0.35 } # graphic steps (this file is quiet)
 
 transcription:
   model: mlx-community/whisper-large-v3-turbo
@@ -47,8 +68,8 @@ transcription:
 
 claude:
   model: claude-opus-5-5 # swap to claude-sonnet-5-5 to roughly halve API cost
-  max_broll: 6 # upper bound per reel; planner may use fewer
-  max_popups: 4
+  max_broll: 8 # upper bound per reel; planner may use fewer
+  max_popups: 6
   max_graphics: 4
 
 image_gen: # AI-generated images (needs GEMINI_API_KEY in .env)

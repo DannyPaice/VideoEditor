@@ -91,6 +91,17 @@ def test_pause_never_reaches_the_next_word_or_a_filler():
     assert [x.text for x in remap_words(raw, segs)] == ["done.", "next"]
 
 
+def test_pause_never_adds_sound_that_is_no_longer_in_the_transcript():
+    # A sentence cut from the transcript starts at 1.72s, but no word is left to stop the pause before it.
+    raw = [w("format.", 0.5, 0.9), w("Save", 5.0, 5.4)]
+    segs, words = _cut(raw)
+    silences = [(0.9, 1.25), (4.0, 5.0)]
+    add_pauses(segs, raw, words, [PausePick(after_word=0, seconds=0.8)], 6.0, silences)
+    assert segs[0].src_end == pytest.approx(1.2)  # stops inside the silence
+    segs, words = _cut(raw)
+    assert add_pauses(segs, raw, words, [PausePick(after_word=0, seconds=0.8)], 6.0, [(4.0, 5.0)]) == []
+
+
 def test_pause_without_a_cut_is_skipped():
     raw = [w("a", 1.0, 1.2), w("b", 1.4, 1.6)]
     segs, words = _cut(raw, duration=3.0)

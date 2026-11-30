@@ -360,6 +360,96 @@
    "title": "CodeSpec",
    "type": "object"
   },
+  "ColdOpen": {
+   "description": "A silent clip shown before the first word, usually the result the video promises.\n\nIt occupies the start of the output timeline, so the first speaker segment begins at `duration`.",
+   "properties": {
+    "asset": {
+     "description": "Path relative to library/",
+     "title": "Asset",
+     "type": "string"
+    },
+    "duration": {
+     "maximum": 3.0,
+     "minimum": 0.5,
+     "title": "Duration",
+     "type": "number"
+    },
+    "start_from": {
+     "default": 0.0,
+     "description": "Second of the clip to start playing from",
+     "minimum": 0,
+     "title": "Start From",
+     "type": "number"
+    },
+    "fit": {
+     "default": "full",
+     "enum": [
+      "full",
+      "card"
+     ],
+     "title": "Fit",
+     "type": "string"
+    }
+   },
+   "required": [
+    "asset",
+    "duration"
+   ],
+   "title": "ColdOpen",
+   "type": "object"
+  },
+  "Cover": {
+   "description": "The Reel's cover image (Explore page and profile grid): a clean speaker frame with a title card.\n\nRendered as a separate JPEG; it is never part of the video.",
+   "properties": {
+    "title": {
+     "description": "Cover headline, ~3-6 words; *word* is highlighted",
+     "minLength": 1,
+     "title": "Title",
+     "type": "string"
+    },
+    "time": {
+     "description": "Output-timeline second of the speaker frame used as the background",
+     "minimum": 0,
+     "title": "Time",
+     "type": "number"
+    },
+    "source_time": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Raw-recording second to use instead of `time`; may be a moment cut from the edit",
+     "title": "Source Time"
+    },
+    "card_bottom": {
+     "anyOf": [
+      {
+       "maximum": 900,
+       "minimum": 270,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Px from the frame's bottom to the title card, when it covers the face",
+     "title": "Card Bottom"
+    }
+   },
+   "required": [
+    "title",
+    "time"
+   ],
+   "title": "Cover",
+   "type": "object"
+  },
   "CustomSpec": {
    "description": "One-off component written by the graphics agent (render/src/generated/).",
    "properties": {
@@ -1046,6 +1136,28 @@
    "anyOf": [
     {
      "$ref": "#/$defs/Music"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "cover": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Cover"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "cold_open": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/ColdOpen"
     },
     {
      "type": "null"

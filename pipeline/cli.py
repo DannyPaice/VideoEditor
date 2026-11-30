@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from typing import Optional
 
 import typer
 
-from . import briefs, config, handoff, ideas as ideas_mod, library, steps
+from . import brief_review, briefs, config, handoff, ideas as ideas_mod, library, review as review_mod, steps
 from .sources import candidates as cands
 from .ingest import video_id_for
 
@@ -76,7 +77,75 @@ def ideas(count: int = 5, topic: Optional[str] = None, api: bool = API, handoff_
 def list_briefs():
     """List briefs and where each one is in the pipeline."""
     for b in briefs.all_briefs():
-        typer.echo(f"{b.status:9} {b.id:40} {b.hook}")
+        mark = ""
+        if brief_review.planned_to_film(b):
+            mark = (f"[to film: {brief_review.latest(b.id)['verdict']}] " if brief_review.is_current(b)
+                    else "[to film: review pending] ")
+        typer.echo(f"{b.status:9} {b.id:40} {mark}{b.hook}")
+    if config.load().get("review", {}).get("briefs_auto", False):
+        for b in brief_review.pending():
+            _ask_for_brief_review(b.id)
+
+
+def _ask_for_brief_review(video_id: str) -> None:
+    if not (brief_review.pack_dir(video_id) / "request.json").exists() or _brief_pack_stale(video_id):
+        try:
+            brief_review.build_pack(video_id, log=typer.echo)
+        except review_mod.ReviewError as e:
+            typer.echo(f"  ! {video_id}: {e}")
+            return
+    typer.echo(f"▶ BRIEF REVIEW PENDING for {video_id}: in Claude Code, run the brief-review skill in a fresh "
+               f"subagent (/brief-review {video_id}) before it's filmed.")
+
+
+def _brief_pack_stale(video_id: str) -> bool:
+    request = brief_review.pack_dir(video_id) / "request.json"
+    b = briefs.load(video_id)
+    return bool(b) and json.loads(request.read_text())["brief_hash"] != brief_review.brief_hash(b)
+
+
+@app.command()
+def film(video: str, off: bool = typer.Option(False, "--off", help="No longer planning to film it")):
+    """Mark a brief as planned to film: it's reviewed now and again whenever it changes."""
+    try:
+        b = briefs.set_film(video, not off)
+    except (FileNotFoundError, ValueError) as e:
+        typer.echo(f"✗ {e}")
+        raise typer.Exit(1)
+    if off:
+        typer.echo(f"{b.id} is no longer marked to film.")
+        return
+    typer.echo(f"✓ {b.id} is planned to film.")
+    if b.status != "idea":
+        typer.echo(f"  It's already {b.status}, so no automatic review. Use `reel brief-pack {b.id}` if you want one.")
+    elif brief_review.is_current(b):
+        typer.echo(f"✓ Review already up to date: {brief_review.report_path(b.id).relative_to(config.ROOT)}")
+    elif config.load().get("review", {}).get("briefs_auto", False):
+        _ask_for_brief_review(b.id)
+
+
+@app.command("brief-pack")
+def brief_pack(video: str):
+    """Manually (re)build a brief review, for any brief."""
+    try:
+        brief_review.build_pack(video, log=typer.echo)
+    except review_mod.ReviewError as e:
+        typer.echo(f"✗ {e}")
+        raise typer.Exit(1)
+    typer.echo(f"▶ BRIEF REVIEW PENDING for {video}: in Claude Code, run the brief-review skill in a fresh "
+               f"subagent (/brief-review {video}) before it's filmed.")
+
+
+@app.command("brief-check")
+def brief_check(video: str):
+    """Validate the reviewer's work/briefs/<id>/review.json and write reviews/briefs/<id>.md."""
+    try:
+        r, report = brief_review.check(video)
+    except review_mod.ReviewError as e:
+        typer.echo(f"✗ {e}")
+        raise typer.Exit(1)
+    scores = ", ".join(f"{s.name} {s.score}/5" for s in r.sections)
+    typer.echo(f"OK: {r.verdict} ({scores}); {len(r.issues)} suggested change(s)\nReport: {report}")
 
 
 @app.command()
@@ -175,13 +244,99 @@ def approve(video: str, numbers: list[int] = typer.Argument(None), all_: bool = 
     typer.echo(f"Rejected {len(pending) - len(chosen)}. Now run: reel plan {vid} --{mode}")
 
 
+def _auto_review(video_id: str, wanted: Optional[bool] = None) -> None:
+    """After a preview: build the review pack and ask for a review. Never fails the preview."""
+    if not (config.load().get("review", {}).get("auto", False) if wanted is None else wanted):
+        return
+    try:
+        if review_mod.is_current(video_id):
+            typer.echo(f"✓ Review already up to date: work/{video_id}/review.md")
+            return
+        review_mod.build_pack(video_id, log=typer.echo)
+        _ask_for_review(video_id)
+    except Exception as e:  # the preview itself succeeded
+        typer.echo(f"  ! review pack failed: {e}")
+
+
+def _ask_for_review(video_id: str) -> None:
+    typer.echo(f"▶ REVIEW PENDING for {video_id}: in Claude Code, run the reel-review skill in a fresh subagent "
+               f"(/reel-review {video_id}) before the creator watches the preview.")
+
+
 @app.command()
-def preview(video: str, open_: bool = typer.Option(True, "--open/--no-open")):
+def preview(video: str, open_: bool = typer.Option(True, "--open/--no-open"),
+            review_: Optional[bool] = typer.Option(None, "--review/--no-review",
+                                                   help="Override config.yaml `review.auto`")):
     """Fast half-res render for review."""
-    path = steps.render(_vid(video), preview=True)
+    vid = _vid(video)
+    path = steps.render(vid, preview=True)
     typer.echo(f"Preview: {path}")
+    _auto_review(vid, review_)
     if open_:
         subprocess.run(["open", str(path)])
+
+
+@app.command()
+def cover(video: str, title: Optional[str] = typer.Option(None, help="Headline; *word* is highlighted"),
+          time: Optional[float] = typer.Option(None, help="Second of the edited video to take the frame from"),
+          raw_time: Optional[float] = typer.Option(
+              None, help="Second of the raw recording instead, including pauses that were cut"),
+          card_bottom: Optional[int] = typer.Option(
+              None, help="Move the title card: px above the frame's bottom (270-900; lower number = lower card)"),
+          open_: bool = typer.Option(True, "--open/--no-open")):
+    """Render the cover image to work/<id>/cover.jpg. Options are saved to edl.json (re-planning replaces them)."""
+    vid = _vid(video)
+    try:
+        edl = steps.set_cover(vid, title, time, raw_time, card_bottom)
+    except ValueError as e:
+        typer.echo(f"✗ {e}")
+        raise typer.Exit(1)
+    path, grid = steps.render_cover(vid, edl, config.WORK / vid / "cover.jpg", log=typer.echo)
+    typer.echo(f"Cover: {path}\nProfile grid crop: {grid}")
+    if open_:
+        subprocess.run(["open", str(path)])
+
+
+@app.command("review-pack")
+def review_pack(video: str):
+    """Manually (re)build a review: renders the preview first if it's missing or out of date."""
+    vid = _vid(video)
+    try:
+        review_mod.build_pack(vid, log=typer.echo)
+    except review_mod.ReviewError:
+        steps.render(vid, preview=True, log=typer.echo)
+        review_mod.build_pack(vid, log=typer.echo)
+    _ask_for_review(vid)
+
+
+@app.command("review-check")
+def review_check(video: str):
+    """Validate the reviewer's work/<id>/review.json, write review.md and save its lessons."""
+    try:
+        r, report = review_mod.check(_vid(video))
+    except review_mod.ReviewError as e:
+        typer.echo(f"✗ {e}")
+        raise typer.Exit(1)
+    scores = ", ".join(f"{s.name} {s.score}/5" for s in r.sections)
+    typer.echo(f"OK: {r.verdict} ({scores}); {len(r.issues)} suggested fix(es)\nReport: {report}")
+
+
+@app.command()
+def results(video: str, views: Optional[int] = None, reach: Optional[int] = None,
+            avg_watch: Optional[float] = typer.Option(None, help="Average watch time, seconds"),
+            watched_full: Optional[float] = typer.Option(None, help="% who watched to the end, if shown"),
+            likes: Optional[int] = None, comments: Optional[int] = None, saves: Optional[int] = None,
+            shares: Optional[int] = None, follows: Optional[int] = None,
+            hours: Optional[int] = typer.Option(None, help="Hours since posting when you read the numbers")):
+    """Record a post's real Instagram Insights, so later reviews have a baseline."""
+    try:
+        saved = review_mod.add_results(video, dict(
+            views=views, reach=reach, avg_watch_s=avg_watch, watched_full_pct=watched_full, likes=likes,
+            comments=comments, saves=saves, shares=shares, follows=follows, hours_since_post=hours))
+    except review_mod.ReviewError as e:
+        typer.echo(f"✗ {e}")
+        raise typer.Exit(1)
+    typer.echo(f"Saved for {video}: {saved}")
 
 
 @app.command()
@@ -203,6 +358,7 @@ def run(open_: bool = typer.Option(False, "--open/--no-open"), api: bool = API, 
         if not _plan(raw, mode=mode):
             continue
         p = steps.render(vid, preview=True)
+        _auto_review(vid)
         if open_:
             subprocess.run(["open", str(p)])
 

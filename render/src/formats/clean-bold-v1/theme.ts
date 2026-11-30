@@ -4,7 +4,9 @@ import { loadFont } from "@remotion/google-fonts/Montserrat";
 
 import { loadFont as loadMono } from "@remotion/google-fonts/JetBrainsMono";
 
-import type { NotebookStyle } from "../extras";
+import type { CodeCardStyle, FocusStyle, NotebookStyle } from "../extras";
+import type { CoverStyle } from "../../components/cover/layout";
+import type { Drift } from "../../components/motion";
 
 const { fontFamily } = loadFont("normal", { weights: ["800", "900"], subsets: ["latin"] });
 const { fontFamily: monoFamily } = loadMono("normal", { weights: ["500", "700"], subsets: ["latin"] });
@@ -68,6 +70,16 @@ export const theme = {
 
 // Formats may add optional extras on top of the clean-bold shape (absent = the original look).
 export type Theme = typeof theme & {
+  motion: typeof theme.motion & { drift?: Drift }; // slow push-in on long takes
+  layout: typeof theme.layout & {
+    // Top cards (graphics, split b-roll) sit between these fractions of the frame height instead of using topCard,
+    // keeping them clear of the app's top bar and above the face.
+    safeTop?: number;
+    cardBottom?: number;
+  };
+  codeCard?: CodeCardStyle; // code graphics size their card to the text, so the text can be larger
+  focus?: FocusStyle; // graphics pick out whatever is being talked about
+  broll: typeof theme.broll & { cut?: boolean }; // b-roll appears and disappears instantly
   captions: typeof theme.captions & {
     shadow?: string; // CSS text-shadow; used instead of the outline when stroke is 0
     emphasisColors?: string[]; // emphasised words cycle through these instead of emphasisColor
@@ -77,6 +89,9 @@ export type Theme = typeof theme & {
     emphasisStyle?: "normal" | "italic";
     emphasisWeight?: number;
     emphasisScale?: number; // emphasised words are this much bigger (1 = same size)
+    maxChars?: number; // longest caption chunk
+    highlightCurrent?: boolean; // the word being said is shown in activeColor
   };
   notebook?: NotebookStyle;
+  cover?: CoverStyle; // formats without it use DEFAULT_COVER
 };

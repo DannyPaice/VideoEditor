@@ -153,6 +153,8 @@ def test_full_handoff_path_never_calls_anthropic(tmp_path, monkeypatch):
     monkeypatch.setattr(lib, "INDEX", tmp_path / "library" / "index.json")
     monkeypatch.setattr(lib, "PROVENANCE", tmp_path / "library" / "provenance.json")
     monkeypatch.setattr(lib, "publish_to_render", lambda *a, **k: None)
+    from pipeline import jumps
+    monkeypatch.setattr(jumps, "detect", lambda master: [])  # the stand-in master is not a real video
     (tmp_path / "library").mkdir()
 
     vid = "pytest-nokey"

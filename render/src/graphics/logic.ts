@@ -163,6 +163,17 @@ export const codeState = (lines: string[], ops: CodeOp[], t: number): CodeState 
   return { visibleChars, highlighted: hl?.lines ?? [] };
 };
 
+/**
+ * Lines being talked about: those of the latest step (typing or highlight), or none (everything lit) before the
+ * first step, after a highlight of no lines, and `release` seconds after the final step.
+ */
+export const codeFocus = (ops: CodeOp[], t: number, release: number): number[] => {
+  const latest = applied(ops, t).pop();
+  if (!latest) return [];
+  const isLast = !ops.some((o) => o.at > latest.at);
+  return isLast && t > latest.at + release ? [] : latest.lines;
+};
+
 // ---------- Flow ----------
 
 // Layered by BFS depth from the first node (unreachable nodes go in layer 0): layers are columns
@@ -304,6 +315,14 @@ export const chipsState = (rows: number, ops: ChipsOp[], t: number): ChipsState 
   const pulseAt: (number | undefined)[] = Array.from({ length: rows }, () => undefined);
   for (const o of applied(ops, t)) if (o.op === "pulse" && o.i >= 0 && o.i < rows) pulseAt[o.i] = o.at;
   return { revealAt, pulseAt };
+};
+
+/** The chip row last revealed or pulsed, or -1 (all equal) before any step and `release` seconds after the last. */
+export const chipsFocus = (rows: number, ops: ChipsOp[], t: number, release: number): number => {
+  const latest = applied(ops.filter((o) => o.i >= 0 && o.i < rows), t).pop();
+  if (!latest) return -1;
+  const isLast = !ops.some((o) => o.at > latest.at);
+  return isLast && t > latest.at + release ? -1 : latest.i;
 };
 
 // ---------- Toggles ----------

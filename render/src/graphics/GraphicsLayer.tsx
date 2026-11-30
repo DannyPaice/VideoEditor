@@ -33,7 +33,7 @@ const GraphicSwitch: React.FC<{ g: Graphic; len: number }> = ({ g, len }) => {
 };
 
 export const GraphicsLayer: React.FC<{ items: Graphic[]; theme?: Theme }> = ({ items, theme }) => {
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   return (
     <FormatTheme.Provider value={theme ?? defaultTheme}>
       {items.map((g, i) => {
@@ -41,7 +41,8 @@ export const GraphicsLayer: React.FC<{ items: Graphic[]; theme?: Theme }> = ({ i
         const len = Math.round(g.end * fps) - from;
         return len > 0 ? (
           <Sequence key={i} from={from} durationInFrames={len}>
-            <GraphicSwitch g={g} len={len} />
+            {/* With focus (v3+), a card that runs to the last frame stays lit instead of fading with the video. */}
+            <GraphicSwitch g={g} len={theme?.focus && from + len >= durationInFrames - 1 ? len + 30 : len} />
           </Sequence>
         ) : null;
       })}

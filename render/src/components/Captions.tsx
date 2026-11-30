@@ -2,23 +2,9 @@ import React from "react";
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Word } from "../edl.types";
 import type { Theme } from "../formats/clean-bold-v1/theme";
+import { chunkWords, currentWord } from "./motion";
 
-// Group words into short on-screen chunks: break on sentence punctuation, pauses, or maxWords.
-export const chunkWords = (words: Word[], maxWords: number): Word[][] => {
-  const chunks: Word[][] = [];
-  let cur: Word[] = [];
-  words.forEach((w, i) => {
-    cur.push(w);
-    const next = words[i + 1];
-    const pause = next ? next.start - w.end > 0.25 : true;
-    if (cur.length >= maxWords || /[.!?,:;]$/.test(w.text) || pause) {
-      chunks.push(cur);
-      cur = [];
-    }
-  });
-  if (cur.length) chunks.push(cur);
-  return chunks;
-};
+export { chunkWords };
 
 export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, theme }) => {
   const frame = useCurrentFrame();
@@ -26,7 +12,7 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, the
   const t = frame / fps;
   const c = theme.captions;
 
-  const chunks = chunkWords(words, c.maxWords);
+  const chunks = chunkWords(words, c.maxWords, c.maxChars);
   const idx = chunks.findIndex((ch, i) => {
     const end = chunks[i + 1]?.[0].start ?? ch[ch.length - 1].end + 0.4;
     return t >= ch[0].start && t < end;
@@ -56,8 +42,10 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, the
         }}
       >
         {chunk.map((w, i) => {
-          const active = t >= w.start && t < w.end + 0.05;
-          const color = w.emphasis ? emphasisColor(w) : active ? c.activeColor : c.color;
+          const active = c.highlightCurrent ? i === currentWord(chunk, t) : t >= w.start && t < w.end + 0.05;
+          // highlightCurrent: the word being said takes the highlight colour even when it is emphasised.
+          const color = c.highlightCurrent && active ? c.activeColor
+            : w.emphasis ? emphasisColor(w) : active ? c.activeColor : c.color;
           const wiggle = c.playful && w.emphasis && active ? Math.sin((t - w.start) * 18) * 4 : 0;
           const swap = w.emphasis && c.emphasisFont
             ? { fontFamily: c.emphasisFont, fontStyle: c.emphasisStyle ?? "normal", fontWeight: c.emphasisWeight ?? c.weight,

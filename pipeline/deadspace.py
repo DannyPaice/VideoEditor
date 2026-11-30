@@ -102,12 +102,16 @@ def _segment_at(t: float, segments: list[Segment]) -> int | None:
     return None
 
 
-def add_pauses(segments: list[Segment], raw_words: list[RawWord], words, pauses, duration: float) -> list[tuple[int, float]]:
+def add_pauses(segments: list[Segment], raw_words: list[RawWord], words, pauses, duration: float,
+               silences: list[tuple[float, float]] | None = None,
+               jumps: list[float] = ()) -> list[tuple[int, float]]:
     """Restore cut silence after given output words by extending the segment that ends just after them.
 
     `words` are the output-timeline words the pause indices refer to; `pauses` have `after_word` and `seconds`.
     Only works where a cut follows the word. The extension never reaches the next spoken word (fillers
-    included), so the set of output words, and every word index, is unchanged. Mutates `segments`;
+    included), so the set of output words, and every word index, is unchanged. With `silences`, it also only adds
+    real silence: speech removed from the transcript has no word left to stop at. It stops short of any `jumps`
+    (source seconds where the footage itself jumps). Mutates `segments`;
     returns (after_word, seconds actually added) for each pause applied.
     """
     applied = []
@@ -124,6 +128,13 @@ def add_pauses(segments: list[Segment], raw_words: list[RawWord], words, pauses,
         limit = segments[k + 1].src_start if k + 1 < len(segments) else duration
         nxt = min((w.start for w in raw_words if w.start >= seg.src_end - 1e-6), default=duration)
         room = min(limit, nxt - WORD_CLEARANCE) - seg.src_end
+        jump = min((j for j in jumps if j >= seg.src_end - 1e-6), default=None)
+        if jump is not None:
+            room = min(room, jump - WORD_CLEARANCE - seg.src_end)
+        if silences is not None:
+            quiet_until = next((e for s, e in silences if s <= seg.src_end + WORD_CLEARANCE and e > seg.src_end),
+                               seg.src_end)
+            room = min(room, quiet_until - WORD_CLEARANCE - seg.src_end)
         add = round(min(p.seconds, MAX_PAUSE, room), 3)
         if add <= 0.01:
             continue
