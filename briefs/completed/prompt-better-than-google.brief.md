@@ -2,14 +2,15 @@
 id: prompt-better-than-google
 hook: Most people use ChatGPT like Google. That's why the answers feel generic.
 cta: Try it on your next prompt. I'm building this in public. Follow along.
-status: idea
+status: rendered
 broll_tags:
-  - laptop
-  - typing
-  - ai
-  - chat
-  - screen-recording
+- laptop
+- typing
+- ai
+- chat
+- screen-recording
 urls: []
+film: true
 ---
 
 ## Talking points
