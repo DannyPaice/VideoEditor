@@ -191,6 +191,10 @@ export type Duration1 = number;
  */
 export type StartFrom = number;
 export type Fit = "full" | "card";
+export type Start6 = number;
+export type End5 = number;
+export type Top = number;
+export type CaptionMoves = CaptionMove[];
 /**
  * The speaker with the background removed (transparent WebM), relative to render/public/; needed for any b-roll in mode 'behind'
  */
@@ -216,6 +220,7 @@ export interface EDL {
   music?: Music | null;
   cover?: Cover | null;
   cold_open?: ColdOpen | null;
+  caption_moves?: CaptionMoves;
   cutout?: Cutout;
 }
 /**
@@ -460,4 +465,13 @@ export interface ColdOpen {
   duration: Duration1;
   start_from?: StartFrom;
   fit?: Fit;
+}
+/**
+ * Captions that start inside this window sit at `top` (a fraction of the frame height) instead of their usual
+ * place, e.g. to clear a full-screen card with text of its own. Only formats that read it (captions-only-v1) use it.
+ */
+export interface CaptionMove {
+  start: Start6;
+  end: End5;
+  top: Top;
 }

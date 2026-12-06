@@ -4,6 +4,8 @@ import { CleanBoldV1 } from "./clean-bold-v1/Reel";
 import { theme as cleanBoldV1Theme, type Theme } from "./clean-bold-v1/theme";
 import { CleanBoldV2 } from "./clean-bold-v2/Reel";
 import { theme as cleanBoldV2Theme } from "./clean-bold-v2/theme";
+import { CaptionsOnlyV1 } from "./captions-only-v1/Reel";
+import { theme as captionsOnlyV1Theme } from "./captions-only-v1/theme";
 import { LandscapeCinematicV1 } from "./landscape-cinematic-v1/Reel";
 import { theme as landscapeCinematicV1Theme } from "./landscape-cinematic-v1/theme";
 import { LandscapeV1 } from "./landscape-v1/Reel";
@@ -24,6 +26,7 @@ import { theme as roadTo1kV1Theme } from "./road-to-1k-v1/theme";
 export const formats: Record<string, React.FC<{ edl: EDL }>> = {
   "clean-bold-v1": CleanBoldV1,
   "clean-bold-v2": CleanBoldV2,
+  "captions-only-v1": CaptionsOnlyV1,
   "notebook-v1": NotebookV1,
   "notebook-v2": NotebookV2,
   "notebook-v3": NotebookV3,
@@ -37,6 +40,7 @@ export const formats: Record<string, React.FC<{ edl: EDL }>> = {
 export const themes: Record<string, Theme> = {
   "clean-bold-v1": cleanBoldV1Theme,
   "clean-bold-v2": cleanBoldV2Theme,
+  "captions-only-v1": captionsOnlyV1Theme,
   "notebook-v1": notebookV1Theme,
   "notebook-v2": notebookV2Theme,
   "notebook-v3": notebookV3Theme,

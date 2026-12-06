@@ -197,6 +197,38 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, fmt: str 
     return path
 
 
+CAPTION_FORMAT = "captions-only-v1"
+
+
+def caption(raw: Path, title: str = "", fmt: str = CAPTION_FORMAT, moves=(), log=print) -> Path:
+    """Plan a video that is already edited: subtitles and an optional title card, nothing else.
+
+    The footage is kept whole (one segment: no silence removal, jump detection or punch-ins) and nothing is
+    added: no b-roll, pop-ups, graphics, sound effects, cover or cold open. `moves` are (start, end, top) windows where
+    captions sit elsewhere, to clear text in the creator's own cards. Word times are source times because
+    nothing is cut. The loudness step at render time still applies.
+    """
+    from .edl import CaptionMove, Segment, Word
+
+    cfg = config.load()["output"]
+    log(f"• ingest {raw.name}")
+    ing = ingest(raw)
+    log("• transcribe")
+    words = [Word(text=w.text, start=w.start, end=w.end) for w in transcribe(ing.wav)]
+    if not words:
+        raise RuntimeError("No speech detected; nothing to caption")
+    edl = EDL(video_id=ing.video_id, source=f"media/{ing.video_id}.mp4", format=fmt, fps=cfg["fps"],
+              width=cfg["width"], height=cfg["height"], duration=round(ing.duration, 3), hook=title,
+              segments=[Segment(src_start=0.0, src_end=ing.duration)], words=words,
+              caption_moves=[CaptionMove(start=a, end=b, top=t) for a, b, t in moves])
+    handoff.save_words(ing.video_id, words)
+    path = config.work_dir(ing.video_id) / "edl.json"
+    path.write_text(edl.model_dump_json(indent=1))
+    log(f"• {len(words)} words captioned, {'title card' if title else 'no title'} ({edl.duration:.1f}s) → "
+        f"{path.relative_to(config.ROOT)}")
+    return path
+
+
 def load_edl(video_id: str) -> EDL:
     path = config.WORK / video_id / "edl.json"
     if not path.exists():

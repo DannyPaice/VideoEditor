@@ -264,6 +264,15 @@ class Zoom(BaseModel):
     scale: float = Field(1.1, ge=1.0, le=1.25)
 
 
+class CaptionMove(BaseModel):
+    """Captions that start inside this window sit at `top` (a fraction of the frame height) instead of their usual
+    place, e.g. to clear a full-screen card with text of its own. Only formats that read it (captions-only-v1) use it."""
+
+    start: float
+    end: float
+    top: float = Field(ge=0, le=0.95)
+
+
 class Cover(BaseModel):
     """The Reel's cover image (Explore page and profile grid): a clean speaker frame with a title card.
 
@@ -311,6 +320,7 @@ class EDL(BaseModel):
     music: Music | None = None
     cover: Cover | None = None
     cold_open: ColdOpen | None = None
+    caption_moves: list[CaptionMove] = []
     cutout: str | None = Field(None, description="The speaker with the background removed (transparent WebM), "
                                "relative to render/public/; needed for any b-roll in mode 'behind'")
 
@@ -319,7 +329,7 @@ class EDL(BaseModel):
         if any(b.mode == "behind" for b in self.broll) and not self.cutout:
             raise ValueError("b-roll in mode 'behind' needs a cutout; `reel cutout <id>` makes one "
                              "(plan, preview and render do it for you)")
-        for item in [*self.broll, *self.popups, *self.graphics, *self.zooms]:
+        for item in [*self.broll, *self.popups, *self.graphics, *self.zooms, *self.caption_moves]:
             if not (0 <= item.start < item.end <= self.duration + 0.05):
                 raise ValueError(f"{type(item).__name__} {item.start}-{item.end} outside 0-{self.duration}")
         if self.cold_open and self.cold_open.duration >= self.duration:

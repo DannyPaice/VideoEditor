@@ -68,6 +68,10 @@ export const panProgress = (frame: number, from: number, frames: number): number
   return t * t * (3 - 2 * t);
 };
 
+/** Where captions starting at `at` sit (a fraction of the frame height): a caption move that covers `at`, else the usual place. */
+export const captionTopAt = (moves: { start: number; end: number; top: number }[], at: number, usual: number): number =>
+  moves.find((m) => at >= m.start && at < m.end)?.top ?? usual;
+
 // Group words into short on-screen chunks: break on sentence punctuation, pauses, maxWords, or (when set)
 // before the chunk would run past maxChars.
 export const chunkWords = (words: Word[], maxWords: number, maxChars?: number): Word[][] => {

@@ -279,6 +279,32 @@
    "title": "CameraKey",
    "type": "object"
   },
+  "CaptionMove": {
+   "description": "Captions that start inside this window sit at `top` (a fraction of the frame height) instead of their usual\nplace, e.g. to clear a full-screen card with text of its own. Only formats that read it (captions-only-v1) use it.",
+   "properties": {
+    "start": {
+     "title": "Start",
+     "type": "number"
+    },
+    "end": {
+     "title": "End",
+     "type": "number"
+    },
+    "top": {
+     "maximum": 0.95,
+     "minimum": 0,
+     "title": "Top",
+     "type": "number"
+    }
+   },
+   "required": [
+    "start",
+    "end",
+    "top"
+   ],
+   "title": "CaptionMove",
+   "type": "object"
+  },
   "Chip": {
    "properties": {
     "label": {
@@ -1261,6 +1287,14 @@
     }
    ],
    "default": null
+  },
+  "caption_moves": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/CaptionMove"
+   },
+   "title": "Caption Moves",
+   "type": "array"
   },
   "cutout": {
    "anyOf": [

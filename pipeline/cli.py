@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Optional
@@ -167,6 +168,28 @@ def plan(video: str, notes: Optional[str] = None, api: bool = API, handoff_: boo
         raise typer.Exit(1)
     if not _plan(steps.find_raw(video), notes=notes, mode=_mode(api, handoff_, rules), fmt=fmt):
         raise typer.Exit(3)
+
+
+def _parse_move(text: str) -> tuple[float, float, float]:
+    """'36.2-37.7@0.775' -> (36.2, 37.7, 0.775)"""
+    m = re.fullmatch(r"\s*([\d.]+)\s*-\s*([\d.]+)\s*@\s*([\d.]+)\s*", text)
+    if not m or float(m[1]) >= float(m[2]) or not 0 <= float(m[3]) <= 0.95:
+        raise typer.BadParameter(f"'{text}': use START-END@TOP in seconds and a fraction of the frame height, e.g. 36.2-37.7@0.775")
+    return float(m[1]), float(m[2]), float(m[3])
+
+
+@app.command("caption")
+def caption_cmd(video: str, title: str = typer.Option("", "--title", help="Title card for the first seconds; *word* is highlighted"),
+                fmt: str = typer.Option(steps.CAPTION_FORMAT, "--format", help="Look to draw the captions in"),
+                move: list[str] = typer.Option([], "--move", help="START-END@TOP: captions starting in that window sit at TOP "
+                                               "(fraction of the frame height) to clear text in your own cards. Repeatable")):
+    """For a video you already edited: add subtitles (and a title card) only. Keeps the footage, cuts and audio as they are."""
+    if not (config.RENDER / "src" / "formats" / fmt).is_dir():
+        typer.echo(f"Unknown format '{fmt}' (no render/src/formats/{fmt}/).")
+        raise typer.Exit(1)
+    raw = steps.find_raw(video)
+    steps.caption(raw, title, fmt, moves=[_parse_move(m) for m in move])
+    typer.echo(f"Next: reel preview {video_id_for(raw)} --no-review, then reel render.")
 
 
 @app.command("camera")

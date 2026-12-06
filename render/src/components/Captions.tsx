@@ -2,12 +2,12 @@ import React from "react";
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { BRoll, EDL, Word } from "../edl.types";
 import type { Theme } from "../formats/clean-bold-v1/theme";
-import { chunkWords, currentWord } from "./motion";
+import { captionTopAt, chunkWords, currentWord } from "./motion";
 
 export { chunkWords };
 
-export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; zooms?: NonNullable<EDL["zooms"]> }> = ({
-  words, theme, broll = [], zooms = [] }) => {
+export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; zooms?: NonNullable<EDL["zooms"]>; moves?: NonNullable<EDL["caption_moves"]> }> = ({
+  words, theme, broll = [], zooms = [], moves = [] }) => {
   const frame = useCurrentFrame();
   const { fps, height } = useVideoConfig();
   const t = frame / fps;
@@ -41,7 +41,7 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; 
   const tilt = c.playful ? [-2.5, 1.5, -1, 2.5, -1.5][idx % 5] : 0;
 
   return (
-    <AbsoluteFill style={{ top: height * (behind ? c.behindTop! : shot?.top ?? c.top), height: "auto", alignItems: "center" }}>
+    <AbsoluteFill style={{ top: height * captionTopAt(moves, at, behind ? c.behindTop! : shot?.top ?? c.top), height: "auto", alignItems: "center" }}>
       <div
         style={{
           display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: c.emphasisFont ? "baseline" : undefined, gap: "0 22px", padding: "0 70px",

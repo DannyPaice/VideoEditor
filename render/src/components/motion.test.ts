@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Camera } from "../edl.types";
-import { cameraAt, cameraStyle, cameraStyleAt, chunkWords, clampView, currentWord, driftScale, panPlan, panProgress, segmentFrames, windowSize } from "./motion";
+import { cameraAt, captionTopAt, cameraStyle, cameraStyleAt, chunkWords, clampView, currentWord, driftScale, panPlan, panProgress, segmentFrames, windowSize } from "./motion";
 
 const words = (text: string) => text.split(" ").map((t, i) => ({ text: t, start: i * 0.3, end: i * 0.3 + 0.25 }));
 const texts = (chunks: { text: string }[][]) => chunks.map((c) => c.map((w) => w.text).join(" "));
@@ -140,5 +140,16 @@ describe("pan between back-to-back b-roll", () => {
     expect(steps[0]).toBeLessThan(steps[fastest] / 5); // a slow start ...
     expect(steps[frames - 1]).toBeLessThan(steps[fastest] / 5); // ... and a soft landing
     expect(Math.max(...steps) * 30).toBeLessThan(2.2);
+  });
+});
+
+describe("caption moves", () => {
+  const moves = [{ start: 36.2, end: 37.7, top: 0.775 }, { start: 42, end: 45.7, top: 0.84 }];
+  it("uses the usual place unless a window covers the caption's first word", () => {
+    expect([0, 36.19, 37.7, 40, 45.7].map((t) => captionTopAt(moves, t, 0.66))).toEqual([0.66, 0.66, 0.66, 0.66, 0.66]);
+    expect([36.2, 37.0, 37.69, 42, 44.9].map((t) => captionTopAt(moves, t, 0.66))).toEqual([0.775, 0.775, 0.775, 0.84, 0.84]);
+  });
+  it("changes nothing when there are no moves (every other format)", () => {
+    expect(captionTopAt([], 40, 0.66)).toBe(0.66);
   });
 });
