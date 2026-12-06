@@ -30,6 +30,8 @@ output:
   height: 1920
   fps: 30
   preview_scale: 0.5 # 540x960 previews
+  # Briefs with `orientation: landscape` render 16:9 in this format instead (unless --format is given).
+  landscape: { width: 1920, height: 1080, format: landscape-v1 }
   loudness_lufs: -14
 
 deadspace:
@@ -47,6 +49,8 @@ edit:
   zoom_snap_s: 0.75 # a zoom edge this close to a cut moves onto it, so the zoom is part of the cut (0 = off)
   max_static_s: 3.0 # longer than this with nothing new on screen gets a punch-in on a cut (0 = off)
   auto_zoom_scale: 1.08
+  formats: # per-format overrides of the settings above
+    road-to-1k-v1: { max_static_s: 0 } # the pilot has no punch-ins
   cold_open_s: 1.2 # silent clip of the result before the first word, when the brief names one (0 = off)
   jumps: # splices already in the raw footage (from pausing or trimming while filming)
     enabled: true
@@ -61,6 +65,11 @@ sound:
     section: { asset: sfx/whoosh-swoosh-transition.mp3, volume: 0.22 } # b-roll, graphics, cold open
     popup: { asset: sfx/pop-popup-bubble.mp3, volume: 0.3 }
     step: { asset: sfx/click-tick-ui-short.mp3, volume: 0.35 } # graphic steps (this file is quiet)
+  formats: # per-format swaps
+    road-to-1k-v1:
+      section: { asset: sfx/click-mouse.mp3, volume: 0.5 } # b-roll
+      silent_red_titles: true # titles with a red accent make no sound
+      popup: { asset: sfx/pop-popup-bubble.mp3, volume: 0.3 }
 
 transcription:
   model: mlx-community/whisper-large-v3-turbo
@@ -72,6 +81,8 @@ claude:
   max_popups: 6
   max_graphics: 4
 
-image_gen: # AI-generated images (needs GEMINI_API_KEY in .env)
-  model: gemini-nano-banana-2.1
+image_gen: # AI-generated images
+  provider: openrouter # openrouter (needs OPENROUTER_API_KEY in .env) or google (GEMINI_API_KEY)
+  model: google/gemini-nano-banana-2.1 # with provider google, drop the "google/" prefix
+  resolution: 1K # 1K | 2K | 4K; higher costs more (OpenRouter only)
   style: "clean flat vector illustration, dark charcoal background, bright yellow #FFE14D and green #4DFF88 accents, no text"

@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Composition } from "remotion";
 import { Cover } from "./components/cover/Cover";
+import { COVER_FRAME } from "./components/cover/layout";
 import type { CustomSpec, EDL } from "./edl.types";
 import { formats, themes } from "./formats";
 import { generated } from "./generated";
@@ -62,7 +63,10 @@ export const Root: React.FC = () => (
     height={1920}
     fps={30}
     durationInFrames={1}
-    calculateMetadata={({ props }) => ({ width: props.edl.width, height: props.edl.height, fps: props.edl.fps })}
+    calculateMetadata={({ props }) => ({
+      ...(themes[props.edl.format]?.cover?.portrait ? COVER_FRAME : { width: props.edl.width, height: props.edl.height }),
+      fps: props.edl.fps,
+    })}
   />
   <Composition
     id="Reel"

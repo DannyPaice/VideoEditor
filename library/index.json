@@ -34,6 +34,110 @@
   "height": 1920
  },
  {
+  "path": "broll/cafe-pan-trimmed.mov",
+  "kind": "broll",
+  "tags": [
+   "cafe",
+   "pan",
+   "trimmed"
+  ],
+  "description": "",
+  "duration": 1.9,
+  "mtime_ns": 1796377595942778185,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/cafe-pan.mov",
+  "kind": "broll",
+  "tags": [
+   "cafe",
+   "pan"
+  ],
+  "description": "",
+  "duration": 2.5,
+  "mtime_ns": 1796356177000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/campus-headphones-walk-landscape.mov",
+  "kind": "broll",
+  "tags": [
+   "campus",
+   "headphones",
+   "walk",
+   "landscape"
+  ],
+  "description": "",
+  "duration": 2.53,
+  "mtime_ns": 1796456884000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/campus-walk-face-shot-day.MOV",
+  "kind": "broll",
+  "tags": [
+   "campus",
+   "walk",
+   "face",
+   "shot",
+   "day"
+  ],
+  "description": "",
+  "duration": 5.35,
+  "mtime_ns": 1796368840000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/cinematic-campus-walk.mov",
+  "kind": "broll",
+  "tags": [
+   "cinematic",
+   "campus",
+   "walk"
+  ],
+  "description": "",
+  "duration": 14.39,
+  "mtime_ns": 1796211390000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/city-christmas-tree.MOV",
+  "kind": "broll",
+  "tags": [
+   "city",
+   "christmas",
+   "tree"
+  ],
+  "description": "",
+  "duration": 2.94,
+  "mtime_ns": 1796461063000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
   "path": "broll/claude-handoff-interaction-sideon-view.mov",
   "kind": "broll",
   "tags": [
@@ -51,6 +155,25 @@
   "origin": "",
   "width": 2160,
   "height": 3840
+ },
+ {
+  "path": "broll/coffee-and-city-view-pan.MOV",
+  "kind": "broll",
+  "tags": [
+   "coffee",
+   "and",
+   "city",
+   "view",
+   "pan"
+  ],
+  "description": "",
+  "duration": 2.65,
+  "mtime_ns": 1796358376000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
  },
  {
   "path": "broll/commuting-bus-shot.MOV",
@@ -85,6 +208,148 @@
   "origin": "",
   "width": 1080,
   "height": 1920
+ },
+ {
+  "path": "broll/drinking-coffee-city-walk-faceshot.MOV",
+  "kind": "broll",
+  "tags": [
+   "drinking",
+   "coffee",
+   "city",
+   "walk",
+   "faceshot"
+  ],
+  "description": "",
+  "duration": 1.65,
+  "mtime_ns": 1796358271000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/face-pan-night-2.MOV",
+  "kind": "broll",
+  "tags": [
+   "face",
+   "pan",
+   "night"
+  ],
+  "description": "",
+  "duration": 7.87,
+  "mtime_ns": 1796211632000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/face-pan-night.MOV",
+  "kind": "broll",
+  "tags": [
+   "face",
+   "pan",
+   "night"
+  ],
+  "description": "",
+  "duration": 3.86,
+  "mtime_ns": 1796211619000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/front-campus-walk-headphones-landscape.mov",
+  "kind": "broll",
+  "tags": [
+   "front",
+   "campus",
+   "walk",
+   "headphones",
+   "landscape"
+  ],
+  "description": "",
+  "duration": 2.91,
+  "mtime_ns": 1796456962000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/front-campus-walk-headphones-trimmed.mov",
+  "kind": "broll",
+  "tags": [
+   "front",
+   "campus",
+   "walk",
+   "headphones",
+   "trimmed"
+  ],
+  "description": "",
+  "duration": 1.22,
+  "mtime_ns": 1796484847358028888,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/front-on-library-study.MOV",
+  "kind": "broll",
+  "tags": [
+   "front",
+   "on",
+   "library",
+   "study"
+  ],
+  "description": "",
+  "duration": 19.97,
+  "mtime_ns": 1796208865000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/gym-landscape-2.mov",
+  "kind": "broll",
+  "tags": [
+   "gym",
+   "landscape"
+  ],
+  "description": "",
+  "duration": 7.67,
+  "mtime_ns": 1796218209000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/gym-training-landscape.mov",
+  "kind": "broll",
+  "tags": [
+   "gym",
+   "training",
+   "landscape"
+  ],
+  "description": "",
+  "duration": 6.03,
+  "mtime_ns": 1796218583000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
  },
  {
   "path": "broll/hackathon-audience-pan.MOV",
@@ -158,6 +423,111 @@
   "height": 1920
  },
  {
+  "path": "broll/laptop-closed-trimmed.mov",
+  "kind": "broll",
+  "tags": [
+   "laptop",
+   "closed",
+   "trimmed"
+  ],
+  "description": "",
+  "duration": 1.72,
+  "mtime_ns": 1796485365401658454,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/lecture-notes-scroll-zoomed.mov",
+  "kind": "broll",
+  "tags": [
+   "lecture",
+   "notes",
+   "scroll",
+   "zoomed"
+  ],
+  "description": "",
+  "duration": 6.71,
+  "mtime_ns": 1796297039700102575,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1728,
+  "height": 960
+ },
+ {
+  "path": "broll/lecture-notes-scroll.mov",
+  "kind": "broll",
+  "tags": [
+   "lecture",
+   "notes",
+   "scroll"
+  ],
+  "description": "",
+  "duration": 6.76,
+  "mtime_ns": 1796294884647438250,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1826,
+  "height": 1522
+ },
+ {
+  "path": "broll/low-light-working-later.mov",
+  "kind": "broll",
+  "tags": [
+   "low",
+   "light",
+   "working",
+   "later"
+  ],
+  "description": "",
+  "duration": 6.0,
+  "mtime_ns": 1796485401745956494,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/low-light-working-timelapse.MOV",
+  "kind": "broll",
+  "tags": [
+   "low",
+   "light",
+   "working",
+   "timelapse"
+  ],
+  "description": "",
+  "duration": 39.93,
+  "mtime_ns": 1796467301000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/portfolio-sample-claude.mp4",
+  "kind": "broll",
+  "tags": [
+   "portfolio",
+   "sample",
+   "claude"
+  ],
+  "description": "",
+  "duration": 31.27,
+  "mtime_ns": 1796484845866517922,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1080,
+  "height": 1920
+ },
+ {
   "path": "broll/remotion-studio-scrub-cropped.mov",
   "kind": "broll",
   "tags": [
@@ -174,6 +544,60 @@
   "origin": "",
   "width": 1080,
   "height": 1652
+ },
+ {
+  "path": "broll/road-to-1k-ep1-shiny.png",
+  "kind": "broll",
+  "tags": [
+   "road",
+   "to",
+   "1k",
+   "ep1",
+   "shiny"
+  ],
+  "description": "",
+  "duration": 0.0,
+  "mtime_ns": 1796223161616304388,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 666,
+  "height": 404
+ },
+ {
+  "path": "broll/shutting-laptop-lid-landscape.mov",
+  "kind": "broll",
+  "tags": [
+   "shutting",
+   "laptop",
+   "lid",
+   "landscape"
+  ],
+  "description": "",
+  "duration": 3.71,
+  "mtime_ns": 1796209104000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/studying-side-on.mov",
+  "kind": "broll",
+  "tags": [
+   "studying",
+   "side",
+   "on"
+  ],
+  "description": "",
+  "duration": 7.75,
+  "mtime_ns": 1796209682000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
  },
  {
   "path": "broll/transcript-json-scroll.mov",
@@ -193,6 +617,97 @@
   "height": 1778
  },
  {
+  "path": "broll/treadmill-walk.MOV",
+  "kind": "broll",
+  "tags": [
+   "treadmill",
+   "walk"
+  ],
+  "description": "",
+  "duration": 7.88,
+  "mtime_ns": 1796218383000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/uni-campus-scenery-pan-2.MOV",
+  "kind": "broll",
+  "tags": [
+   "uni",
+   "campus",
+   "scenery",
+   "pan"
+  ],
+  "description": "",
+  "duration": 4.55,
+  "mtime_ns": 1796368851000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/uni-campus-scenery-pan.MOV",
+  "kind": "broll",
+  "tags": [
+   "uni",
+   "campus",
+   "scenery",
+   "pan"
+  ],
+  "description": "",
+  "duration": 4.5,
+  "mtime_ns": 1796363978000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/uploading-lecture-to-claude-screen-recording.mov",
+  "kind": "broll",
+  "tags": [
+   "uploading",
+   "lecture",
+   "to",
+   "claude",
+   "screen",
+   "recording"
+  ],
+  "description": "",
+  "duration": 10.53,
+  "mtime_ns": 1796294021010822165,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1936,
+  "height": 1416
+ },
+ {
+  "path": "broll/uploading-lecture-to-claude-zoomed.mov",
+  "kind": "broll",
+  "tags": [
+   "uploading",
+   "lecture",
+   "to",
+   "claude",
+   "zoomed"
+  ],
+  "description": "",
+  "duration": 10.53,
+  "mtime_ns": 1796297038796361064,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1728,
+  "height": 960
+ },
+ {
   "path": "broll/walking-face-shot.MOV",
   "kind": "broll",
   "tags": [
@@ -208,6 +723,79 @@
   "origin": "",
   "width": 1080,
   "height": 1920
+ },
+ {
+  "path": "broll/walking-in-city-face-low-shot.mov",
+  "kind": "broll",
+  "tags": [
+   "walking",
+   "in",
+   "city",
+   "face",
+   "low",
+   "shot"
+  ],
+  "description": "",
+  "duration": 2.42,
+  "mtime_ns": 1796355687000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/walking-through-arch-landscape.mov",
+  "kind": "broll",
+  "tags": [
+   "walking",
+   "through",
+   "arch",
+   "landscape"
+  ],
+  "description": "",
+  "duration": 6.53,
+  "mtime_ns": 1796210871000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/wide-study-view-late.mov",
+  "kind": "broll",
+  "tags": [
+   "wide",
+   "study",
+   "view",
+   "late"
+  ],
+  "description": "",
+  "duration": 5.0,
+  "mtime_ns": 1796485399565906127,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
+ },
+ {
+  "path": "broll/wide-study-view.MOV",
+  "kind": "broll",
+  "tags": [
+   "wide",
+   "study",
+   "view"
+  ],
+  "description": "",
+  "duration": 14.87,
+  "mtime_ns": 1796466240000000000,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1920,
+  "height": 1080
  },
  {
   "path": "broll/working-frontview-timelapse.MOV",
@@ -579,6 +1167,53 @@
   "height": 0
  },
  {
+  "path": "overlays/Notion-logo.webp",
+  "kind": "overlays",
+  "tags": [
+   "notion",
+   "logo"
+  ],
+  "description": "",
+  "duration": 0.0,
+  "mtime_ns": 1796293563580881882,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 2000,
+  "height": 2000
+ },
+ {
+  "path": "overlays/claude-logo.png",
+  "kind": "overlays",
+  "tags": [
+   "claude",
+   "logo"
+  ],
+  "description": "",
+  "duration": 0.0,
+  "mtime_ns": 1796293536309358492,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 512,
+  "height": 512
+ },
+ {
+  "path": "overlays/clawd.gif",
+  "kind": "overlays",
+  "tags": [
+   "clawd"
+  ],
+  "description": "",
+  "duration": 3.14,
+  "mtime_ns": 1796293315486952350,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 222,
+  "height": 162
+ },
+ {
   "path": "overlays/dji-mic-mini-2-amazon.jpg",
   "kind": "overlays",
   "tags": [
@@ -595,5 +1230,22 @@
   "origin": "",
   "width": 2000,
   "height": 1219
+ },
+ {
+  "path": "overlays/google-calendar-logo.webp",
+  "kind": "overlays",
+  "tags": [
+   "google",
+   "calendar",
+   "logo"
+  ],
+  "description": "",
+  "duration": 0.0,
+  "mtime_ns": 1796293609441375603,
+  "source": "user",
+  "licence": "",
+  "origin": "",
+  "width": 1280,
+  "height": 1280
  }
 ]

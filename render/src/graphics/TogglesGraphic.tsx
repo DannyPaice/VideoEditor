@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, interpolate, interpolateColors, spring } from "remotion";
+import { AbsoluteFill, interpolate, interpolateColors, spring, useVideoConfig } from "remotion";
 import type { TogglesSpec } from "../edl.types";
 import { FAST, Icon, nb } from "../components/notebook/hand";
 import { togglesState } from "./logic";
@@ -10,6 +10,7 @@ import type { GraphicProps } from "./GraphicsLayer";
 export const TogglesGraphic: React.FC<GraphicProps<TogglesSpec>> = ({ spec, offset, len }) => {
   const { t, frame, fps } = useTime(offset);
   const theme = useFormatTheme();
+  const frameH = useVideoConfig().height; // 1920 for a Reel, 1080 for landscape
   const s = nb(theme);
   const st = togglesState(spec.items, spec.ops, t);
   const enter = spring({ frame, fps, config: FAST });
@@ -19,7 +20,7 @@ export const TogglesGraphic: React.FC<GraphicProps<TogglesSpec>> = ({ spec, offs
   return (
     <AbsoluteFill style={{ opacity: out }}>
       <AbsoluteFill style={{ background: `rgba(0,0,0,${s.dim * Math.min(1, frame / 3)})` }} />
-      <AbsoluteFill style={{ top: theme.layout.safeTop === undefined ? 140 : theme.layout.safeTop * 1920, padding: "0 46px", height: "auto" }}>
+      <AbsoluteFill style={{ top: theme.layout.safeTop === undefined ? 140 : theme.layout.safeTop * frameH, padding: "0 46px", height: "auto" }}>
         {spec.title ? (
           <div style={{ fontFamily: s.display, fontWeight: s.weight, fontSize: 38, letterSpacing: 4, color: "rgba(255,255,255,.7)", margin: "0 0 12px 22px",
             textTransform: "uppercase", opacity: enter }}>

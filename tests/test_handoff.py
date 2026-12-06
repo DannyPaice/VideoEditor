@@ -160,7 +160,7 @@ def test_full_handoff_path_never_calls_anthropic(tmp_path, monkeypatch):
     vid = "pytest-nokey"
     spoken = "binary search trees insert eight then three then search in Python ok done".split()
     raw_words = [RawWord(w, 3.5 + i * 0.5, 3.9 + i * 0.5) for i, w in enumerate(spoken)]
-    monkeypatch.setattr(steps, "ingest", lambda raw: ingest_mod.Ingested(vid, tmp_path / "m.mp4", tmp_path / "a.wav", 12.0))
+    monkeypatch.setattr(steps, "ingest", lambda raw, size=None: ingest_mod.Ingested(vid, tmp_path / "m.mp4", tmp_path / "a.wav", 12.0))
     monkeypatch.setattr(steps, "transcribe", lambda wav: raw_words)
     monkeypatch.setattr(steps.deadspace, "detect_silences", lambda wav: [])
     run = lambda: steps.plan(tmp_path / f"{vid}.mp4", mode="handoff", log=lambda *_: None)  # noqa: E731

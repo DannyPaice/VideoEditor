@@ -5,6 +5,8 @@ import { AbsoluteFill, OffthreadVideo, staticFile } from "remotion";
 import type { EDL, Segment } from "../../edl.types";
 import { themes } from "../../formats";
 import type { Theme } from "../../formats/clean-bold-v1/theme";
+import { kinetic } from "../../formats/road-to-1k-v1/theme";
+import { kineticRows, kineticWords } from "../kinetic/logic";
 import { TitleCard } from "../notebook/Overlays";
 import { stripMarks } from "../notebook/hand";
 import { coverFontSize, DEFAULT_COVER } from "./layout";
@@ -27,6 +29,24 @@ const PlainTitle: React.FC<{ text: string; theme: Theme; fontSize: number }> = (
   </div>
 );
 
+// The kinetic title as a still: white lead-ins, then the accent in the serif italic (gold for money, else red).
+const KineticStill: React.FC<{ text: string; width: number; textColor?: string }> = ({ text, width, textColor }) => (
+  <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+    {kineticRows(kineticWords(text, [], 0, 0)).map((row, i) => {
+      const accent = row[0].accent;
+      const line = row.map((w) => w.text).join(" ");
+      const color = textColor ?? (!accent ? kinetic.color : /[\d$]/.test(line) ? kinetic.gold : kinetic.red);
+      return (
+        <div key={i} style={{ fontFamily: accent ? kinetic.accentFont : kinetic.font, fontStyle: accent ? "italic" : "normal",
+          fontWeight: accent ? 500 : 800, color, textShadow: kinetic.shadow, lineHeight: accent ? 1.05 : 1.2, whiteSpace: "nowrap",
+          fontSize: Math.min(accent ? 250 : 92, width / (line.length * (accent ? 0.5 : 0.6))) }}>
+          {line}
+        </div>
+      );
+    })}
+  </div>
+);
+
 export const Cover: React.FC<{ edl: EDL }> = ({ edl }) => {
   const theme = themes[edl.format];
   if (!theme) throw new Error(`Unknown format "${edl.format}"`);
@@ -37,13 +57,17 @@ export const Cover: React.FC<{ edl: EDL }> = ({ edl }) => {
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>
       <OffthreadVideo muted src={staticFile(edl.source)} trimBefore={from}
-        style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        style={{ width: "100%", height: "100%", objectFit: "cover",
+          objectPosition: style.focusX === undefined ? undefined : `${style.focusX * 100}% 50%` }} />
       <AbsoluteFill style={{
-        background: `linear-gradient(to bottom, rgba(0,0,0,0) 50%, rgba(0,0,0,${style.scrim}) 74%, rgba(0,0,0,${style.scrim * 0.6}) 100%)`,
+        background: style.centred ? `rgba(0,0,0,${style.scrim})` : `linear-gradient(to bottom, rgba(0,0,0,0) 50%, rgba(0,0,0,${style.scrim}) 74%, rgba(0,0,0,${style.scrim * 0.6}) 100%)`,
       }} />
-      <AbsoluteFill style={{ top: "auto", bottom: edl.cover.card_bottom ?? style.bottom, height: "auto", alignItems: "center" }}>
+      <AbsoluteFill style={style.centred ? { alignItems: "center", justifyContent: "center" }
+        : { top: "auto", bottom: edl.cover.card_bottom ?? style.bottom, height: "auto", alignItems: "center" }}>
         <div style={{ maxWidth: style.maxWidth, whiteSpace: "pre-line" }}>
-          {theme.notebook ? (
+          {style.kinetic ? (
+            <KineticStill text={edl.cover.title} width={style.maxWidth} textColor={style.textColor} />
+          ) : theme.notebook ? (
             // A late frame, so the marker swipe is fully drawn.
             <TitleCard text={edl.cover.title} theme={theme} fontSize={fontSize} tilt={style.tilt} frame={999} fps={edl.fps} />
           ) : (

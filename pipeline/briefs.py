@@ -23,6 +23,7 @@ class Brief:
     body: str = ""
     cover: str = ""  # optional: the exact cover headline, overriding the planner's
     film: bool = False  # the creator plans to film this one (`reel film`); gets automatic brief reviews
+    orientation: str = "portrait"  # portrait (9:16 Reel) | landscape (16:9, config.yaml output.landscape)
 
     @property
     def path(self) -> Path:
@@ -35,9 +36,15 @@ class Brief:
             meta["cover"] = self.cover
         if self.film:
             meta["film"] = True
+        if self.orientation != "portrait":
+            meta["orientation"] = self.orientation
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(f"---\n{yaml.safe_dump(meta, sort_keys=False)}---\n\n{self.body.strip()}\n")
         return self.path
+
+    @property
+    def landscape(self) -> bool:
+        return self.orientation == "landscape"
 
     def as_prompt(self) -> str:
         cover = f"Cover title (use verbatim): {self.cover}\n" if self.cover else ""
@@ -65,7 +72,7 @@ def load(video_id: str) -> Brief | None:
     return Brief(id=video_id, hook=meta.get("hook", ""), cta=meta.get("cta", ""),
                  status=meta.get("status", "idea"), broll_tags=meta.get("broll_tags", []),
                  urls=meta.get("urls", []) or [], body=body.strip(), cover=meta.get("cover", "") or "",
-                 film=bool(meta.get("film", False)))
+                 film=bool(meta.get("film", False)), orientation=meta.get("orientation", "portrait") or "portrait")
 
 
 def set_status(video_id: str, status: str) -> None:

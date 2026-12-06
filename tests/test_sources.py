@@ -1,4 +1,8 @@
+import base64
+import io
 import json
+import subprocess
+import urllib.error
 
 import pytest
 
@@ -88,10 +92,76 @@ def test_screenshot_url_must_be_in_brief(sandbox, monkeypatch):
 
 
 def test_imagegen_skips_cleanly_without_key(sandbox, monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     n = needs.Need(kind="generated", query="a server on fire", purpose="p", full_frame=True)
     logs = []
     assert needs.fetch_needs("vid", [n], None, log=logs.append) == 0
-    assert "GEMINI_API_KEY" in logs[0]
+    assert "OPENROUTER_API_KEY" in logs[0]
     with pytest.raises(imagegen.ImageGenUnavailable):
         imagegen.generate("x", sandbox / "x.png")
+
+
+def _fake_openrouter(monkeypatch, reply):
+    """Stand in for the network (and the billing): record each request and return `reply`."""
+    sent = []
+
+    def urlopen(request, timeout, context):
+        sent.append(request)
+        if isinstance(reply, Exception):
+            raise reply
+        return io.BytesIO(json.dumps({"data": [{"b64_json": base64.b64encode(reply).decode()}]}).encode())
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(imagegen.urllib.request, "urlopen", urlopen)
+    return sent
+
+
+def test_imagegen_openrouter_request_and_cache(sandbox, monkeypatch):
+    png = imagegen.PNG_MAGIC + b"pixels"
+    sent = _fake_openrouter(monkeypatch, png)
+    imagegen.generate("a server on fire", sandbox / "a.png", "1:1")
+    imagegen.generate("a server on fire", sandbox / "b.png", "1:1")
+    assert len(sent) == 1  # the repeat came from the cache, so it isn't billed again
+    assert (sandbox / "a.png").read_bytes() == (sandbox / "b.png").read_bytes() == png
+    assert sent[0].full_url == imagegen.OPENROUTER_URL
+    assert sent[0].get_header("Authorization") == "Bearer test-key"
+    body = json.loads(sent[0].data)
+    assert body["model"] == config.load()["image_gen"]["model"]
+    assert body["aspect_ratio"] == "1:1" and body["resolution"] == "1K"
+    assert body["prompt"].startswith("a server on fire. Style: ")
+
+
+def test_imagegen_converts_jpeg_to_png(sandbox, monkeypatch):
+    jpg = sandbox / "src.jpg"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=16x16", "-frames:v", "1", str(jpg)],
+                   check=True)
+    _fake_openrouter(monkeypatch, jpg.read_bytes())
+    imagegen.generate("x", sandbox / "x.png")
+    assert (sandbox / "x.png").read_bytes().startswith(imagegen.PNG_MAGIC)
+
+
+def test_imagegen_reports_openrouter_error_without_caching(sandbox, monkeypatch):
+    body = io.BytesIO(b'{"error": {"message": "Insufficient credits"}}')
+    _fake_openrouter(monkeypatch, urllib.error.HTTPError(imagegen.OPENROUTER_URL, 402, "Payment Required", {}, body))
+    with pytest.raises(imagegen.ImageGenUnavailable, match="402: Insufficient credits"):
+        imagegen.generate("x", sandbox / "x.png")
+    assert not list((config.WORK / ".imagegen-cache").glob("*"))
+
+
+def test_landscape_brief_sets_wide_edl(tmp_path, monkeypatch):
+    from pipeline import planner
+    from pipeline.edl import Segment, Word
+    seg = [Segment(src_start=0, src_end=2)]
+    words = [Word(text="hi", start=0.1, end=0.5)]
+    d = planner.Decisions.model_validate({"hook": "", "emphasis": [], "broll": [], "popups": [], "sfx": [],
+                                          "graphics": [], "zooms": [], "pauses": [], "music": ""})
+    edl = planner.to_edl("v", "media/v.mp4", seg, words, d, fmt="landscape-v1", size=(1920, 1080))
+    assert (edl.width, edl.height, edl.format) == (1920, 1080, "landscape-v1")
+    default = planner.to_edl("v", "media/v.mp4", seg, words, d)
+    assert (default.width, default.height) == (1080, 1920)
+
+
+def test_brief_orientation_round_trip(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "BRIEFS", tmp_path)
+    briefs.Brief(id="wide", orientation="landscape", body="## Script\n\nhi").save()
+    assert briefs.load("wide").landscape and not briefs.Brief(id="x").landscape

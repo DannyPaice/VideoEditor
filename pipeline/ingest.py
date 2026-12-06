@@ -47,7 +47,8 @@ def _run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, capture_output=True)
 
 
-def ingest(raw: Path) -> Ingested:
+def ingest(raw: Path, size: tuple[int, int] | None = None) -> Ingested:
+    """`size` (width, height) overrides config.yaml output, e.g. 16:9 for a landscape brief."""
     cfg = config.load()["output"]
     vid = video_id_for(raw)
     wd = config.work_dir(vid)
@@ -55,10 +56,11 @@ def ingest(raw: Path) -> Ingested:
 
     # Cache on source mtime so re-planning never re-encodes.
     stamp = wd / ".ingest-stamp"
-    key = f"{raw.resolve()}:{raw.stat().st_mtime_ns}"
+    w, h = size or (cfg["width"], cfg["height"])
+    key = f"{raw.resolve()}:{raw.stat().st_mtime_ns}:{w}x{h}"
     if not (master.exists() and wav.exists() and stamp.exists() and stamp.read_text() == key):
-        w, h, fps = cfg["width"], cfg["height"], cfg["fps"]
-        # Scale-to-cover then centre-crop: vertical sources pass through, anything else is cropped to 9:16.
+        fps = cfg["fps"]
+        # Scale-to-cover then centre-crop to the output shape (9:16 by default, 16:9 for landscape briefs).
         vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},setsar=1"
         _run(["ffmpeg", "-y", "-i", str(raw), "-vf", vf, "-c:v", "libx264", "-preset", "fast", "-crf", "16",
               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", str(master)])

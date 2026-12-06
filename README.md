@@ -8,7 +8,7 @@ Turns raw vertical talking-head footage into finished 1080×1920 Reels: dead air
 brew install ffmpeg uv
 uv sync && uv run playwright install chromium
 cd render && npm i && cd ..
-cp .env.example .env        # add ANTHROPIC_API_KEY (GEMINI_API_KEY optional, for AI images)
+cp .env.example .env        # add ANTHROPIC_API_KEY (OPENROUTER_API_KEY optional, for AI images)
 ```
 
 Set your channel's niche, audience, tone and CTA in `config.yaml` → `channel:`.
@@ -65,7 +65,7 @@ The edit decisions (hook, emphasis, b-roll, pop-ups, graphics, which visuals to 
 | Mode | Who decides | Cost | Flag |
 |---|---|---|---|
 | `api` (default) | Claude API, fully automatic | ~$0.20–0.40 per reel | `--api` |
-| `handoff` | Claude Code, in a chat | No Anthropic API credits; uses your Claude subscription (AI-generated images still bill Gemini) | `--handoff` |
+| `handoff` | Claude Code, in a chat | No Anthropic API credits; uses your Claude subscription (AI-generated images are still billed by the image provider) | `--handoff` |
 | `rules` | Keyword rules, no AI | Free | `--rules` (or `--no-claude`) |
 
 Set the default with `planning_mode:` in `config.yaml`; a flag overrides it for one command. Flags work on `reel plan`, `reel run` and `reel ideas`.
@@ -145,5 +145,7 @@ uv run pytest                     # Python tests
 cd render && npx vitest run       # graphics logic tests
 cd render && npm run typecheck
 ```
+
+The same checks run in GitHub Actions (`.github/workflows/ci.yml`) when pipeline or render logic changes.
 
 See `CLAUDE.md` for the architecture.

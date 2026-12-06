@@ -76,7 +76,7 @@ def fetch_needs(video_id: str, needs: list[Need], brief: briefs.Brief | None, lo
                                origin=n.query, purpose=n.purpose)
             else:
                 imagegen.generate(n.query, out, "9:16" if n.full_frame else "1:1")
-                candidates.add(video_id, "generated", out, source="gemini-image", licence=imagegen.LICENCE,
+                candidates.add(video_id, "generated", out, source="ai-image", licence=imagegen.licence(),
                                origin=n.query, purpose=n.purpose, full_frame=n.full_frame)
             added += 1
         except imagegen.ImageGenUnavailable as e:

@@ -10,7 +10,7 @@ from . import audio, briefs, claude, config, deadspace, handoff, jumps as jumps_
 from .handoff import AwaitingHandoff, HandoffInvalid  # noqa: F401  (re-exported for the CLI)
 from .sources import candidates, needs as needs_mod
 from .edl import EDL
-from .ingest import ingest, probe, video_id_for
+from .ingest import display_size, ingest, probe, video_id_for
 from .timeline import remap_words
 from .transcribe import transcribe
 
@@ -114,12 +114,18 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, fmt: str 
     Defaults to config.yaml `planning_mode`. `fmt` overrides config.yaml `format` for this video.
     """
     cfg = config.load()
+    pre = briefs.load(video_id_for(raw))
+    size = None
+    if pre and pre.landscape:
+        land = cfg["output"]["landscape"]
+        size = (land["width"], land["height"])
+        fmt = fmt or land["format"]
     fmt = fmt or cfg["format"]
     mode = mode or cfg.get("planning_mode", "api")
     if mode not in MODES:
         raise ValueError(f"planning mode must be one of {MODES}, got {mode!r}")
     log(f"• ingest {raw.name}")
-    ing = ingest(raw)
+    ing = ingest(raw, size)
     briefs.set_status(ing.video_id, "filmed")
     brief = briefs.load(ing.video_id)
     if brief:
@@ -178,7 +184,7 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, fmt: str 
 
     custom = build_custom_graphics(ing.video_id, words, decisions, kept, mode=mode, log=log)
     edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom, fmt,
-                         cover_title=brief.cover if brief else "")
+                         cover_title=brief.cover if brief else "", size=size)
     path = config.work_dir(ing.video_id) / "edl.json"
     path.write_text(edl.model_dump_json(indent=1))
     gap_at, gap = review.longest_gap([t for t, _ in review.visual_events(edl)], edl.duration)
@@ -246,9 +252,13 @@ def render_cover(video_id: str, edl: EDL, out: Path, log=print) -> tuple[Path, P
     subprocess.run(["npx", "remotion", "still", "src/index.ts", "Cover", str(out.resolve()), f"--props={props}",
                     "--image-format=jpeg", "--jpeg-quality=95", "--log=error"], cwd=config.RENDER, check=True)
     grid = wd / "cover.grid.jpg"
-    height = round(edl.width / GRID_RATIO)
+    # The profile grid shows a centred 3:4 area: a band of a tall frame, or the middle of a wide one.
+    size = display_size(out) or (edl.width, edl.height)  # a format may draw its cover in another shape
+    w, h = size[0], round(size[0] / GRID_RATIO)
+    if h > size[1]:
+        w, h = round(size[1] * GRID_RATIO), size[1]
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(out),
-                    "-vf", f"crop={edl.width}:{height}:0:{(edl.height - height) // 2}", "-q:v", "2", str(grid)],
+                    "-vf", f"crop={w}:{h}:{(size[0] - w) // 2}:{(size[1] - h) // 2}", "-q:v", "2", str(grid)],
                    check=True)
     return out, grid
 

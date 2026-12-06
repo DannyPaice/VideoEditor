@@ -69,6 +69,8 @@ export const theme = {
 };
 
 // Formats may add optional extras on top of the clean-bold shape (absent = the original look).
+export type CaptionShot = { scale: number; top: number };
+
 export type Theme = typeof theme & {
   motion: typeof theme.motion & { drift?: Drift }; // slow push-in on long takes
   layout: typeof theme.layout & {
@@ -91,6 +93,9 @@ export type Theme = typeof theme & {
     emphasisScale?: number; // emphasised words are this much bigger (1 = same size)
     maxChars?: number; // longest caption chunk
     highlightCurrent?: boolean; // the word being said is shown in activeColor
+    // Size and position change with the shot: smaller and lower over full-frame b-roll (like film subtitles),
+    // bigger during a punch-in. Formats without it keep one size.
+    byShot?: { broll: CaptionShot; zoom: CaptionShot };
   };
   notebook?: NotebookStyle;
   cover?: CoverStyle; // formats without it use DEFAULT_COVER

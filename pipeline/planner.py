@@ -197,6 +197,16 @@ Graphics take priority over b-roll and pop-ups; nothing else may overlap them. N
 the first 3 seconds (the hook title is on screen)."""
 
 
+LANDSCAPE_HINT = """ (16:9 landscape, cinematic, the notebook look). B-roll always fills the frame. \
+The top card area is short, so use at most 2 graphics and keep them small (chips or a short code card); prefer \
+title and text pop-ups."""
+
+ROAD_HINT = """ (16:9 landscape vlog, the Road to $1k series). Full-frame real-life b-roll on concrete actions. \
+Key lines are `title` pop-ups at position top-left or top-right: write the words exactly as spoken (they appear one \
+by one as said), with *asterisks* around the payoff words. Use red accents sparingly (two or three a video, on \
+the very key words). A spoken list is one title with \\n between items and no asterisks (white, growing in size). The hook is written the same \
+way, from words in the first sentence. No graphics, chips, stickers, phones or zooms."""
+
 NOTEBOOK_HINT = """ (playful, hand-drawn look). Prefer chips and toggles over the card templates where they fit, \
 use title pop-ups for section headlines and logo stickers when a tool is named, and write the hook with one \
 *highlighted* word."""
@@ -219,7 +229,7 @@ Library:
 
 Limits: at most {cfg['claude']['max_graphics']} graphics, {cfg['claude']['max_broll']} b-roll and {cfg['claude']['max_popups']} pop-ups.
 Channel tone: {cfg['channel']['tone']}
-Visual format: {fmt}{NOTEBOOK_HINT if fmt.startswith("notebook") else ""}"""
+Visual format: {fmt}{ROAD_HINT if fmt.startswith("road") else NOTEBOOK_HINT if fmt.startswith("notebook") else LANDSCAPE_HINT if fmt.startswith("landscape") else ""}"""
     if brief:
         prompt += f"\n\nCreator's brief (guidance only; the transcript is what was actually said):\n{brief.as_prompt()}"
     prompt += review.lessons_for_prompt("edit")
@@ -365,10 +375,11 @@ def cold_open_from_pick(pick: ColdOpenPick | None, assets: dict, seconds: float,
 
 def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[Word], d: Decisions,
            custom_components: dict[int, str] | None = None, fmt: str | None = None,
-           cover_title: str = "") -> EDL:
+           cover_title: str = "", size: tuple[int, int] | None = None) -> EDL:
     """`custom_components` maps the index of a custom pick in `d.graphics` to its generated component.
-    `fmt` overrides config.yaml `format`."""
+    `fmt` overrides config.yaml `format`; `size` (width, height) overrides config.yaml output."""
     cfg = config.load()
+    landscape = bool(size and size[0] > size[1])
     duration = round(sum(s.src_end - s.src_start for s in segments), 3)
     assets = {a.path: a for a in library.load_index()}
     known = {path: a.kind for path, a in assets.items()}
@@ -402,7 +413,7 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
         if span and known.get(p.asset) == "broll" and free(*span):
             taken.append(span)
             mode = "split" if "/fetched/screenshot/" in p.asset else p.mode  # full-frame crop cuts page text
-            if assets[p.asset].shape == "portrait":
+            if landscape or assets[p.asset].shape == "portrait":  # landscape: b-roll fills the wide frame
                 mode = "full"  # the wide split card would crop a tall clip to a strip
             broll.append(BRoll(asset=p.asset, start=span[0], end=min(span[1], duration), mode=mode))
     popups = []
@@ -447,11 +458,12 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
         zooms.append(Zoom(start=s, end=e, scale=min(max(z.scale, 1.0), 1.25)))
 
     out = cfg["output"]
-    edl = EDL(video_id=video_id, source=source_rel, format=fmt or cfg["format"], fps=out["fps"], width=out["width"],
-              height=out["height"], duration=duration, hook=d.hook, segments=segments, words=words,
+    edl = EDL(video_id=video_id, source=source_rel, format=fmt or cfg["format"], fps=out["fps"], width=(size or (out["width"], 0))[0],
+              height=(size or (0, out["height"]))[1], duration=duration, hook=d.hook, segments=segments, words=words,
               broll=broll, popups=popups, sfx=sfx, graphics=graphics, zooms=zooms, music=music,
               cover=cover_from_pick(d.cover, d.hook, words, duration, cover_title))
     edit_cfg = cfg.get("edit", {})
+    edit_cfg = {**edit_cfg, **edit_cfg.get("formats", {}).get(edl.format, {})}  # per-format overrides
     retention.fill_static(edl, lambda e: [t for t, _ in review.visual_events(e)],
                           edit_cfg.get("max_static_s", 0), edit_cfg.get("auto_zoom_scale", 1.08))
     cold = cold_open_from_pick(d.cold_open, assets, edit_cfg.get("cold_open_s", 0), out["fps"])

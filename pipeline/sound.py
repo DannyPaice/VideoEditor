@@ -5,11 +5,19 @@ The planner only picks occasional "accent" sounds (anything outside the palette)
 
 from __future__ import annotations
 
+import re
+
 from .edl import EDL, SoundEffect
 
 # Graphic steps that put something new on screen. highlight/pulse only move attention, so they stay silent.
 STEP_OPS = {"type", "reveal", "push", "pop", "on", "insert", "remove", "swap"}
 ACCENT, SECTION, POPUP, STEP = 4, 3, 2, 1  # priority when two would land together
+
+
+def _red_title(p) -> bool:
+    """A kinetic title with a red accent (accents with money or numbers are drawn gold instead)."""
+    accents = re.findall(r"\*([^*]+)\*", p.content) if p.kind == "title" else []
+    return bool(accents) and not any(re.search(r"[\d$]", a) for a in accents)
 
 
 def events(edl: EDL) -> list[tuple[float, int, str]]:
@@ -32,11 +40,17 @@ def design(edl: EDL, accents: list[SoundEffect], cfg: dict, known: set[str]) -> 
     """
     if not cfg.get("auto"):
         return accents
-    palette = cfg.get("palette", {})
+    # A format may swap the sound used for a kind of event (config.yaml sound.formats.<format>).
+    overrides = dict(cfg.get("formats", {}).get(edl.format, {}))
+    silent_red = overrides.pop("silent_red_titles", False)
+    palette = {**cfg.get("palette", {}), **overrides}
     palette_assets = {p["asset"] for p in palette.values()}
     wanted = [(a.start, ACCENT, a.asset, cfg.get("accent_volume", 0.4))
               for a in accents if a.asset not in palette_assets]
+    muted = {p.start for p in edl.popups if silent_red and _red_title(p)}
     for time, priority, role in events(edl):
+        if role == "popup" and time in muted:
+            continue
         sound = palette.get(role)
         if sound and sound["asset"] in known:
             wanted.append((time, priority, sound["asset"], sound.get("volume", 0.3)))

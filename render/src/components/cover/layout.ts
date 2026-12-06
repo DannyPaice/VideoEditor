@@ -6,6 +6,11 @@ export type CoverStyle = {
   sizes: [number, number, number]; // title font size for short, medium and long headlines
   tilt: number; // card rotation, degrees
   scrim: number; // 0-1 darkness of the gradient behind the card
+  kinetic?: boolean; // the title is set like the format's kinetic titles instead of on a card
+  centred?: boolean; // the whole frame is darkened by `scrim` and the title sits in the middle
+  textColor?: string; // one colour for the whole kinetic title, instead of white with red or gold accents
+  portrait?: boolean; // the cover is 9:16 even when the video isn't
+  focusX?: number; // 0-1: where the speaker is across a wide frame, kept centred when cropping it to 9:16
 };
 
 export const COVER_FRAME = { width: 1080, height: 1920 };

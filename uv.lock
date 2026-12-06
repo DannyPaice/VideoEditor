@@ -1363,6 +1363,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
+    { name = "truststore" },
     { name = "typer" },
 ]
 
@@ -1381,6 +1382,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.7" },
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "pyyaml", specifier = ">=6.0" },
+    { name = "truststore", specifier = ">=0.10" },
     { name = "typer", specifier = ">=0.12" },
 ]
 

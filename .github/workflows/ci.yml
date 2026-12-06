@@ -1,0 +1,108 @@
+name: Logic
+
+on:
+  push:
+    paths:
+      - "pipeline/**"
+      - "tests/**"
+      - "config.yaml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "render/src/**"
+      - "render/scripts/**"
+      - "render/package.json"
+      - "render/package-lock.json"
+      - "render/tsconfig.json"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "pipeline/**"
+      - "tests/**"
+      - "config.yaml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "render/src/**"
+      - "render/scripts/**"
+      - "render/package.json"
+      - "render/package-lock.json"
+      - "render/tsconfig.json"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python logic
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: render/package-lock.json
+
+      - name: Install render dependencies
+        working-directory: render
+        run: npm ci
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install Playwright Chromium
+        run: uv run playwright install --with-deps chromium
+
+      - name: Install Remotion browser
+        working-directory: render
+        run: npx remotion browser ensure
+
+      - name: Run pytest
+        run: uv run pytest
+
+      - name: Check EDL schema and generated types
+        run: |
+          uv run reel schema
+          npm --prefix render run types
+          git diff --exit-code -- render/src/edl.schema.json render/src/edl.types.ts
+
+  render:
+    name: Render logic
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: render/package-lock.json
+
+      - name: Install dependencies
+        working-directory: render
+        run: npm ci
+
+      - name: Vitest
+        working-directory: render
+        run: npx vitest run
+
+      - name: Typecheck
+        working-directory: render
+        run: npm run typecheck

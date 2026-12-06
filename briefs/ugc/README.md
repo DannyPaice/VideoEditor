@@ -5,11 +5,14 @@ Practice videos for the UGC portfolio (see "UGC Launch Plan (Australia)" in Noti
 | # | Video | Format brands ask for | Brief |
 | --- | --- | --- | --- |
 | 1 | Notion as my uni dashboard | Problem → solution | `ugc-notion-dashboard.brief.md` |
-| 2 | An app nobody will download (Claude Code) | App demo, told as a story | `ugc-claude-code-build.brief.md` |
+| 2 | 3 reasons I pay for Claude at uni | Testimonial list | `ugc-claude-uni-reasons.brief.md` |
 | 3 | How I use Claude for uni | Educational | **Already being made:** [`../ai-study-setup.brief.md`](../ai-study-setup.brief.md) |
 | 4 | Honest testimonial | Testimonial / review | `ugc-testimonial.brief.md` |
+| 5 | My three Grok Bot study bots | Product demo | `ugc-grok-bot-study-team.brief.md` |
 
-Suggested filming order: 3, 1, 2, 4. Numbers 1–3 cover the Week 1 checklist.
+Suggested filming order: 3, 1, 2, 4. Numbers 1–3 cover the Week 1 checklist. #2 and #3 are both about Claude at uni, so don't reuse a screen recording between them.
+
+**Later:** `ugc-claude-code-build.brief.md` ("Nobody's ever going to download this app") is an app-demo story. It needs the exam countdown app built first, so it's parked until after the Week 1 videos.
 
 ## Rules for every video
 

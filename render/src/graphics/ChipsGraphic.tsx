@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, interpolate, spring } from "remotion";
+import { AbsoluteFill, interpolate, spring, useVideoConfig } from "remotion";
 import type { ChipsSpec } from "../edl.types";
 import { FAST, HandArrow, Icon, jitter, LogoTile, nb } from "../components/notebook/hand";
 import { chipsFocus, chipsState } from "./logic";
@@ -10,6 +10,7 @@ import type { GraphicProps } from "./GraphicsLayer";
 export const ChipsGraphic: React.FC<GraphicProps<ChipsSpec>> = ({ spec, offset, len }) => {
   const { t, frame, fps } = useTime(offset);
   const theme = useFormatTheme();
+  const frameH = useVideoConfig().height; // 1920 for a Reel, 1080 for landscape
   const s = nb(theme);
   const st = chipsState(spec.rows.length, spec.ops, t);
   const focus = theme.focus;
@@ -21,7 +22,7 @@ export const ChipsGraphic: React.FC<GraphicProps<ChipsSpec>> = ({ spec, offset, 
   const many = spec.rows.length > 3;
   const compact = many ? s.compactChips : undefined;
   const pillFont = compact?.font ?? (many ? 46 : 58);
-  const top = theme.layout.safeTop === undefined ? compact?.top ?? 170 : theme.layout.safeTop * 1920;
+  const top = theme.layout.safeTop === undefined ? compact?.top ?? 170 : theme.layout.safeTop * frameH;
 
   return (
     <AbsoluteFill style={{ top, height: "auto", alignItems: "center", opacity: out }}>

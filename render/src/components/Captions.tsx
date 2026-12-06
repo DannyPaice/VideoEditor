@@ -1,12 +1,13 @@
 import React from "react";
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import type { Word } from "../edl.types";
+import type { BRoll, Word, Zoom1 } from "../edl.types";
 import type { Theme } from "../formats/clean-bold-v1/theme";
 import { chunkWords, currentWord } from "./motion";
 
 export { chunkWords };
 
-export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, theme }) => {
+export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; zooms?: Zoom1[] }> = ({
+  words, theme, broll = [], zooms = [] }) => {
   const frame = useCurrentFrame();
   const { fps, height } = useVideoConfig();
   const t = frame / fps;
@@ -19,6 +20,13 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, the
   });
   if (idx < 0) return null;
   const chunk = chunks[idx];
+  // The shot under this caption chunk (decided at its first word, so a chunk never resizes mid-phrase).
+  const at = chunk[0].start;
+  const inside = (xs: { start: number; end: number }[]) => xs.some((x) => at >= x.start && at < x.end);
+  const shot = !c.byShot ? null
+    : inside(broll.filter((b) => b.mode === "full")) ? c.byShot.broll
+    : inside(zooms) ? c.byShot.zoom : null;
+  const size = c.fontSize * (shot?.scale ?? 1);
   const enter = theme.motion.transitions && !c.still
     ? spring({ frame: frame - Math.round(chunk[0].start * fps), fps,
         config: c.playful ? { damping: 9, stiffness: 240, mass: 0.6 } : { damping: 14, stiffness: 220 } })
@@ -32,11 +40,11 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, the
   const tilt = c.playful ? [-2.5, 1.5, -1, 2.5, -1.5][idx % 5] : 0;
 
   return (
-    <AbsoluteFill style={{ top: height * c.top, height: "auto", alignItems: "center" }}>
+    <AbsoluteFill style={{ top: height * (shot?.top ?? c.top), height: "auto", alignItems: "center" }}>
       <div
         style={{
           display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: c.emphasisFont ? "baseline" : undefined, gap: "0 22px", padding: "0 70px",
-          fontFamily: theme.font, fontWeight: c.weight, fontSize: c.fontSize, lineHeight: 1.1,
+          fontFamily: theme.font, fontWeight: c.weight, fontSize: size, lineHeight: 1.1,
           textTransform: c.uppercase ? "uppercase" : "none",
           transform: `scale(${0.85 + 0.15 * enter}) rotate(${tilt}deg)`,
         }}
@@ -49,7 +57,7 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme }> = ({ words, the
           const wiggle = c.playful && w.emphasis && active ? Math.sin((t - w.start) * 18) * 4 : 0;
           const swap = w.emphasis && c.emphasisFont
             ? { fontFamily: c.emphasisFont, fontStyle: c.emphasisStyle ?? "normal", fontWeight: c.emphasisWeight ?? c.weight,
-                fontSize: c.fontSize * (c.emphasisScale ?? 1), lineHeight: 1 }
+                fontSize: size * (c.emphasisScale ?? 1), lineHeight: 1 }
             : {};
           return (
             <span

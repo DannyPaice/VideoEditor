@@ -13,6 +13,7 @@ dependencies = [
     "numpy>=1.26",
     "playwright>=1.65.2",
     "google-genai>=3.5.0",
+    "truststore>=0.10",
 ]
 
 [project.scripts]
