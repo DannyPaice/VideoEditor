@@ -13,6 +13,12 @@ const lib = (p: string) => staticFile(`library/${p}`);
 const f = (s: number, fps: number) => Math.round(s * fps);
 export const isStill = (p: string) => /\.(png|jpe?g|webp|gif)$/i.test(p);
 
+// A transparent overlay asset drawn as a bare sticker: a still (png/webp/gif) or a video with alpha (webm). A video ends where the file does, so the planner caps its length.
+export const StickerAsset: React.FC<{ src: string; size: number }> = ({ src, size }) =>
+  isStill(src)
+    ? <Img src={lib(src)} style={{ width: size, height: size, objectFit: "contain" }} />
+    : <OffthreadVideo transparent muted src={lib(src)} style={{ width: size, height: size, objectFit: "contain" }} />;
+
 // Slow push-in with a drift whose direction alternates per clip, so stills don't feel frozen.
 const KenBurns: React.FC<{ src: string; len: number; index: number; still?: boolean }> = ({ src, len, index, still }) => {
   const frame = useCurrentFrame();
@@ -112,7 +118,7 @@ const PopUpCard: React.FC<{ p: PopUp; theme: Theme; len: number }> = ({ p, theme
   let body: React.ReactNode;
   // Notebook-only kinds degrade gracefully here: phone -> plain media, logo -> tile, title/statement -> text card.
   if (p.kind === "logo") {
-    body = <LogoTile slug={p.content} size={180} />;
+    body = p.content.startsWith("si:") ? <LogoTile slug={p.content} size={180} /> : <StickerAsset src={p.content} size={260} />;
   } else if (p.kind === "video" || (p.kind === "phone" && !isStill(p.content))) {
     body = (
       <div style={{ width: 760, aspectRatio: "16 / 10", borderRadius: s.radius, overflow: "hidden",

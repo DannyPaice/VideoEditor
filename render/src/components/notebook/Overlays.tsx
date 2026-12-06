@@ -6,7 +6,7 @@ import {
 } from "remotion";
 import type { PopUp } from "../../edl.types";
 import type { Theme } from "../../formats/clean-bold-v1/theme";
-import { isStill } from "../Overlays";
+import { isStill, StickerAsset } from "../Overlays";
 import { FAST, jitter, LogoTile, Marker, nb, parseMarked, Scribble } from "./hand";
 
 const lib = (p: string) => staticFile(`library/${p}`);
@@ -110,12 +110,13 @@ const Sticker: React.FC<{ p: PopUp; index: number; len: number }> = ({ p, index,
   const [x, y] = SPOT[p.position ?? "top-right"] ?? SPOT["top-right"];
   const tilt = jitter(index) * 10;
   const bob = Math.sin((frame / fps) * 3 + index) * 8;
-  const size = 170;
+  const asset = !p.content.startsWith("si:"); // an overlays/ file (a mascot) instead of a brand icon: drawn bare, bigger
+  const size = asset ? 300 : 170;
   return (
     <AbsoluteFill>
       <div style={{ position: "absolute", left: x * width - size / 2, top: y * height - size / 2 + bob, opacity: out,
         transform: `scale(${pop}) rotate(${tilt * pop}deg)` }}>
-        <LogoTile slug={p.content} size={size} />
+        {asset ? <StickerAsset src={p.content} size={size} /> : <LogoTile slug={p.content} size={size} />}
       </div>
     </AbsoluteFill>
   );

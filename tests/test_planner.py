@@ -286,3 +286,54 @@ def test_zoom_is_not_stretched_too_far_and_may_end_with_the_video():
     assert snap(7.1, 8.0) == (on_frame(7.0), 8.0)  # the next cut is 8s later: too long to hold
     assert snap(15.1, 16.0, duration=17.2) == (on_frame(15.0), 17.2)
     assert snap(1.0, 3.2) == (1.0, on_frame(3.4))  # only the end is near a cut
+
+
+# --- stickers: a brand icon or a transparent overlays/ asset (a mascot) -------------------------------------------
+
+MASCOT = Asset(path="overlays/mascot.webm", kind="overlays", tags=["mascot"], duration=5.0, width=1080, height=1080)
+LOGO_PNG = Asset(path="overlays/badge.png", kind="overlays", tags=["badge"], width=200, height=200)
+
+
+def sticker_edl(monkeypatch, content, from_word=2, to_word=12, assets=(MASCOT, LOGO_PNG)):
+    monkeypatch.setattr(planner.library, "load_index", lambda: [*ASSETS, *assets])
+    ws = words_from("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen")
+    d = decisions(popups=[planner.PopUpPick(kind="logo", content=content, from_word=from_word, to_word=to_word,
+                                            position="top-right")])
+    return planner.to_edl("t", "m", segs(8.0), ws, d)
+
+
+def test_a_mascot_overlay_becomes_a_sticker_verbatim(monkeypatch):
+    edl = sticker_edl(monkeypatch, "overlays/mascot.webm", 2, 5)
+    assert [(p.kind, p.content) for p in edl.popups] == [("logo", "overlays/mascot.webm")]
+
+
+def test_a_video_sticker_never_outlasts_its_file(monkeypatch):
+    edl = sticker_edl(monkeypatch, "overlays/mascot.webm", 0, 15)  # the speech runs about 6 s, the mascot clip is 5 s
+    p = edl.popups[0]
+    assert p.end - p.start == pytest.approx(5.0)
+
+
+def test_a_still_sticker_is_not_capped(monkeypatch):
+    edl = sticker_edl(monkeypatch, "overlays/badge.png", 0, 15)
+    assert edl.popups[0].end - edl.popups[0].start > 5.5
+
+
+def test_an_unknown_sticker_asset_is_dropped(monkeypatch):
+    assert sticker_edl(monkeypatch, "overlays/not-there.webm").popups == []
+    assert sticker_edl(monkeypatch, "broll/server-rack.mp4").popups == []  # b-roll isn't a sticker either
+
+
+def test_brand_stickers_work_as_before(monkeypatch):
+    edl = sticker_edl(monkeypatch, "si:notion")
+    assert [(p.kind, p.content) for p in edl.popups] == [("logo", "si:notion")]
+    assert sticker_edl(monkeypatch, "notion").popups[0].content == "si:notion"  # a bare brand name still gets its prefix
+    assert sticker_edl(monkeypatch, "si:definitely-not-a-brand-xyz").popups == []
+
+
+def test_a_sticker_claims_no_time_so_it_may_sit_on_a_graphic_or_pop_up(monkeypatch):
+    monkeypatch.setattr(planner.library, "load_index", lambda: [*ASSETS, MASCOT])
+    ws = words_from("one two three four five six seven eight nine ten eleven twelve")
+    d = decisions(popups=[planner.PopUpPick(kind="title", content="A *title*", from_word=2, to_word=8, position="top"),
+                          planner.PopUpPick(kind="logo", content="overlays/mascot.webm", from_word=3, to_word=6,
+                                            position="top-right")])
+    assert sorted(p.kind for p in planner.to_edl("t", "m", segs(6.0), ws, d).popups) == ["logo", "title"]

@@ -171,7 +171,9 @@ use overlays/ assets (logos, screenshots, short reaction or demo clips) as `cont
 breaks as \\n and *asterisks* around the accented words. Use it ONLY where the creator's brief explicitly asks for \
 a statement on a specific line (e.g. "Statement: ..."), on exactly that line; never on your own initiative.
   - logo: a brand logo sticker when a tool/brand is named; `content` "si:<brand>" (e.g. si:github, si:notion, si:claude), \
-position top-left/top-right (or bottom-left/bottom-right). Stickers may overlap other overlays; 1-2s each.
+position top-left/top-right (or bottom-left/bottom-right). Stickers may overlap other overlays; 1-2s each. A sticker \
+can also be a transparent overlays/ asset used verbatim as `content` (e.g. a mascot named in the library list): use it \
+when the speaker names that character, once per name.
   - phone: a library screenshot or screen recording (broll/ or overlays/) shown inside a tilted phone frame, \
 position top-right or top-left; for app demos.
 - Emphasise ~1 word per sentence: numbers, the key term, or the payoff word.
@@ -500,11 +502,17 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
             continue
         content = p.content
         if p.kind == "logo":
-            # Logo stickers are small and may sit on top of anything else, so they don't claim time.
-            content = _icon(content if content.startswith("si:") else f"si:{content}")
-            if content:
-                popups.append(PopUp(kind="logo", content=content, start=span[0], end=min(span[1], duration),
-                                    position=p.position))
+            # Stickers are small and may sit on top of anything else, so they don't claim time. A sticker is a brand
+            # icon ("si:<slug>") or a transparent overlays/ asset (a mascot); a video one can't outlast its file.
+            end = min(span[1], duration)
+            if known.get(content) == "overlays":
+                asset = assets[content]
+                if not content.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) and asset.duration > 0:
+                    end = min(end, span[0] + asset.duration)
+            else:
+                content = _icon(content if content.startswith("si:") else f"si:{content}")
+            if content and end - span[0] >= 0.3:
+                popups.append(PopUp(kind="logo", content=content, start=span[0], end=end, position=p.position))
             continue
         if p.kind in ("image", "video"):
             ok = known.get(content) == "overlays"
