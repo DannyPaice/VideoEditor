@@ -10,15 +10,18 @@ from . import config
 from .timeline import RawWord
 
 MIN_RUN = 3  # this many zero-length words in a row is Whisper hallucinating, not speech
-STRETCHED_S = 1.0  # a word this long right after such a run is the loop's last gasp, stretched over the silence
+PILE_UP_S = 0.5  # words starting this soon after the run began are crammed into the same instant
+PLAUSIBLE_S = (0.25, 1.0)  # a crammed word shorter than this, or longer, has no real timing (real ones are in between)
 
 
 def drop_hallucinations(words: list[RawWord]) -> list[RawWord]:
     """Remove what Whisper invents over silence.
 
-    On a take that ends in silence (a held smile, say) it can loop on a phrase ("after reading" 110 times) with every
-    word stamped at the same instant, then stretch the last one across the rest of the clip. Real words always have a
-    length, so a run of zero-length words is dropped, along with a stretched word that follows it."""
+    On a take that ends in silence (a held smile, say) it can loop on a phrase ("after reading" 110 times) with the
+    clock stuck: almost every word stamped at the same instant, a few given a sliver of time, and the last stretched
+    across the rest of the clip. Real words always have a length, so a run of zero-length words marks it; the words
+    piled up right after (starting within half a second, with a length no spoken word has) go with it. Speech that
+    moves the clock on is never touched."""
     keep: list[RawWord] = []
     i = 0
     while i < len(words):
@@ -26,7 +29,8 @@ def drop_hallucinations(words: list[RawWord]) -> list[RawWord]:
         while j < len(words) and words[j].end - words[j].start < 0.011:
             j += 1
         if j - i >= MIN_RUN:
-            if j < len(words) and words[j].end - words[j].start > STRETCHED_S:
+            while (j < len(words) and words[j].start - words[i].start < PILE_UP_S
+                   and not PLAUSIBLE_S[0] <= words[j].end - words[j].start <= PLAUSIBLE_S[1]):
                 j += 1
             i = j
             continue

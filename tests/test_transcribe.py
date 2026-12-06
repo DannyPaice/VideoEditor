@@ -20,6 +20,24 @@ def test_a_run_of_zero_length_words_is_dropped():
     assert [x.text for x in got] == [f"word{i}" for i in range(5)]
 
 
+def test_the_loop_in_the_real_take_is_removed_whole():
+    """Shape of the real one: zero-length words, a few with a sliver of time, the clock creeping, one stretched word."""
+    junk = [w("Nice", 85.62, 85.62), w("work", 85.62, 85.62)]
+    for k in range(30):
+        junk += [w("after", 85.62 + k * 0.001, 85.62 + k * 0.001), w("reading", 85.64, 85.66 if k % 10 == 9 else 85.64)]
+    junk += [w("after", 85.72, 85.92), w("after", 85.92, 88.54)]
+    speech_words = [w("you.", 85.42, 85.62)]
+    got = transcribe.drop_hallucinations([*speech(), *speech_words, *junk])
+    assert [x.text for x in got] == [f"word{i}" for i in range(5)] + ["you."]
+
+
+def test_ordinary_speech_right_after_a_glitch_is_kept():
+    glitch = [w("x", 3.0, 3.0)] * 4
+    words = [*speech(3), *glitch, w("hello", 3.2, 3.55), w("there", 3.6, 3.9), w("friend", 4.0, 4.4)]
+    got = [x.text for x in transcribe.drop_hallucinations(words)]
+    assert got[-3:] == ["hello", "there", "friend"]  # normal lengths: these are words, even this close to the glitch
+
+
 def test_the_stretched_word_that_ends_the_loop_goes_too():
     tail = [w("Nice", 9.0, 9.0), w("work", 9.0, 9.0), w("at", 9.0, 9.0), w("after", 9.3, 12.0)]
     assert [x.text for x in transcribe.drop_hallucinations([*speech(), *tail])] == [f"word{i}" for i in range(5)]
