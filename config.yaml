@@ -40,6 +40,14 @@ deadspace:
   filler_words: [um, uh, erm, ah, hmm, uhh, umm]
   drop_repeated_words: true # "the the" -> "the"
 
+moments: # long clips (screen recordings) are split into labelled moments the planner can pick by number
+  enabled: true
+  min_seconds: 12 # shorter clips are used whole
+  min_moment_s: 2 # a screen change this soon after the last one doesn't start a new moment
+  max_moments: 40 # about; a screen that never changes is still cut into several
+  scene_threshold: 0.1 # how much of the picture must change (0-1) to count as the screen changing
+  text_chars: 220 # on-screen text kept per moment (read by Apple Vision; saved in library/moments.json, not the index)
+
 review:
   auto: true # after every `reel preview`, build a review pack and ask Claude Code to review it (suggestions only)
   briefs_auto: true # review briefs you've marked with `reel film <id>` when they're new or changed

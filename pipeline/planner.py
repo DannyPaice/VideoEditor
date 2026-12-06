@@ -24,9 +24,12 @@ class BRollPick(BaseModel):
     from_word: int
     to_word: int
     mode: Literal["full", "split"]
+    moment: int | None = Field(
+        default=None, description="Long recordings only: the number (#n in the library list) of the moment "
+        "that shows what the speaker is saying; the clip starts there. Null for other clips")
     src_start: float = Field(
-        default=0.0, description="Second of the clip to start playing from, when the brief names a moment "
-        "(`file@m:ss`) in a long recording; else 0")
+        default=0.0, description="Second of the clip to start playing from, when the brief names a time "
+        "(`file@m:ss`) in a long recording; else 0. Wins over `moment`")
 
 
 class PopUpPick(BaseModel):
@@ -137,8 +140,10 @@ list is your only description of what a clip shows; never use a clip for somethi
 - Each b-roll spans 1.5-5s of speech. "split" is a wide card above the speaker: only for landscape clips. Portrait \
 clips go "full" (or in a phone pop-up). Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s \
 to be read.
-- A long recording plays from its start unless you set `src_start`. When the brief names a moment in a clip \
-(e.g. "`rec.mov@4:12`" = 4 minutes 12 seconds in), set `src_start` to that many seconds (252); otherwise leave it 0.
+- A long recording plays from its start unless you choose where. Its moments are listed under it in the library \
+(`#n m:ss-m:ss what is happening | on screen: text`): set `moment` to the number of the one that shows what the \
+speaker is saying right then, and never pick a clip for something none of its moments show. When the brief names a \
+time in a clip (e.g. "`rec.mov@4:12`" = 4 minutes 12 seconds in), set `src_start` to that many seconds (252) instead.
 - Cold open: a silent ~1s clip of the result, shown before the first word. Set `cold_open` ONLY when the brief names \
 one (e.g. "Cold open: `file.mov`") and that file is in the library; otherwise null. It is added before the \
 transcript, so it doesn't use any words and doesn't count towards overlay limits.
@@ -431,7 +436,10 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
             if landscape or assets[p.asset].shape == "portrait":  # landscape: b-roll fills the wide frame
                 mode = "full"  # the wide split card would crop a tall clip to a strip
             end = min(span[1], duration)
-            src_start = broll_src_start(p.src_start, assets[p.asset], end - span[0])
+            wanted = p.src_start
+            if wanted <= 0 and p.moment is not None and 0 <= p.moment < len(assets[p.asset].moments):
+                wanted = assets[p.asset].moments[p.moment].start
+            src_start = broll_src_start(wanted, assets[p.asset], end - span[0])
             broll.append(BRoll(asset=p.asset, start=span[0], end=end, mode=mode, src_start=src_start))
     popups = []
     for p in sorted(d.popups, key=lambda p: p.from_word):
