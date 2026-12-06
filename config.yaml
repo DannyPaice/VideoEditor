@@ -52,6 +52,7 @@ cutout: # the speaker cut out in front of b-roll (b-roll mode "behind")
   method: vision # vision: Apple's person segmentation, any background; chromakey: a real green screen
   quality: accurate # vision only: accurate (about 0.06 s a frame) | balanced | fast
   max_behind: 2 # clips per video; it's a showpiece, not the default
+  camera: false # true: a "behind" screen recording also follows the cursor (planned for the strip above the head). Off: green screen and cursor-follow never run together
   view: 0.44 # portrait: a screen recording behind the speaker gets this top share of the frame (above their head), camera planned for it
   formats: [notebook-v3, landscape-v1, landscape-cinematic-v1] # formats that draw it; elsewhere "behind" becomes full/split
   chroma: { color: "0x00ff00", similarity: 0.25, blend: 0.1, despill: 0.8 } # chromakey only: how far from the key colour (Cr/Cb) is transparent, the soft edge, and how much green spill to remove
@@ -86,10 +87,12 @@ edit:
 sound:
   auto: true
   min_gap_s: 0.6 # closer sounds are thinned, keeping the more important one
+  character_pattern: "mascot|character" # a logo sticker whose file name matches this is a bot character (pops); others are silent
   accent_volume: 0.4
   palette:
-    section: { asset: sfx/whoosh-swoosh-transition.mp3, volume: 0.22 } # b-roll, graphics, cold open
+    section: { asset: sfx/click-mouse.mp3, volume: 0.5 } # b-roll, graphics, cold open (was a whoosh)
     popup: { asset: sfx/pop-popup-bubble.mp3, volume: 0.3 }
+    character: { asset: sfx/pop-popup-bubble.mp3, volume: 0.3 } # a bot character sticker appearing
     step: { asset: sfx/click-tick-ui-short.mp3, volume: 0.35 } # graphic steps (this file is quiet)
   formats: # per-format swaps
     road-to-1k-v1:
@@ -106,8 +109,8 @@ transcription:
 
 claude:
   model: claude-opus-5-5 # swap to claude-sonnet-5-5 to roughly halve API cost
-  max_broll: 8 # upper bound per reel; planner may use fewer
-  max_popups: 6
+  max_broll: 12 # upper bound per reel; planner may use fewer
+  max_popups: 12 # stickers count; they are small and may overlap other overlays
   max_graphics: 4
 
 image_gen: # AI-generated images

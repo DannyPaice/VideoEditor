@@ -218,6 +218,22 @@ def cutout_cmd(video: str, check: bool = typer.Option(True, "--check/--no-check"
         print(f"✓ check the edges: {matte.contact_sheet(vid, edl)}")
 
 
+@app.command("sticker")
+def sticker_cmd(image: Path, name: Optional[str] = typer.Option(None, help="Output file name (default: <image>-sticker.png)"),
+                border: float = typer.Option(None, help="White border width as a share of the sticker (default 0.035)")):
+    """Make a die-cut sticker (white border, soft shadow, background removed) from a logo into library/overlays/."""
+    from . import stickers
+
+    if not image.is_file():
+        raise typer.BadParameter(f"{image} isn't a file")
+    out = config.LIBRARY / "overlays" / (name or stickers.sticker_name(image))
+    try:
+        stickers.make_sticker(image, out, **({"border": border} if border else {}))
+    except ValueError as e:
+        raise typer.BadParameter(str(e))
+    print(f"✓ {out.relative_to(config.ROOT)}  (use it as a logo sticker: overlays/{out.name})")
+
+
 @app.command("graphic-check")
 def graphic_check(video: str, index: int, times: Optional[list[float]] = typer.Option(None, "--time")):
     """Handoff mode: sandbox-check, typecheck and render stills of Claude Code's custom graphic #index."""

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from pipeline import config, matte, planner
-from pipeline.edl import EDL, BRoll, Segment, Word
+from pipeline.edl import EDL, BRoll, Camera, CameraKey, Segment, Word
 from pipeline.ingest import probe
 from pipeline.library import Asset
 
@@ -406,14 +406,21 @@ def test_a_zoom_never_lands_under_a_behind_clip(monkeypatch):
 # --- a screen recording behind the speaker is planned for the strip above their head --------------------------------
 
 
-def camera_box(monkeypatch, mode, size=None):
+def behind_follows_cursor(monkeypatch, on=True):
+    """config.yaml cutout.camera: whether a "behind" screen recording also gets the cursor-following camera."""
+    cfg = config.load()
+    monkeypatch.setattr(config, "load", lambda: {**cfg, "cutout": {**cfg["cutout"], "camera": on}})
+
+
+def camera_box(monkeypatch, mode, size=None, follow=True):
+    behind_follows_cursor(monkeypatch, follow)
     seen = []
     monkeypatch.setattr(planner.library, "load_index", lambda: ASSETS)
     monkeypatch.setattr(planner.camera_mod, "camera_for", lambda path, w, h, start, length, box, *a, **k: seen.append(box))
     d = planner.Decisions(hook="", emphasis=[], graphics=[], popups=[], sfx=[], music="",
                           broll=[planner.BRollPick(asset="broll/rec.mov", from_word=2, to_word=7, mode=mode)])
     planner.to_edl("vid", "media/vid.mp4", [Segment(src_start=0, src_end=16.0)], words(), d, fmt="notebook-v3", size=size)
-    return seen[0]
+    return seen[0] if seen else None
 
 
 def test_behind_in_a_portrait_reel_plans_the_camera_for_the_strip_above_the_head(monkeypatch):
@@ -427,3 +434,24 @@ def test_behind_in_a_landscape_reel_and_other_modes_use_their_usual_box(monkeypa
     assert camera_box(monkeypatch, "behind", size=(1920, 1080)) == pytest.approx(16 / 9)
     assert camera_box(monkeypatch, "full") == pytest.approx(1080 / 1920)
     assert camera_box(monkeypatch, "split") == pytest.approx(config.load()["edit"]["camera"]["split_aspect"])
+
+
+def test_green_screen_and_cursor_follow_never_run_together_by_default(monkeypatch):
+    assert config.load()["cutout"]["camera"] is False  # the shipped setting
+    assert camera_box(monkeypatch, "behind", follow=False) is None  # the camera was never even asked for
+    # ... while the other modes keep their camera
+    assert camera_box(monkeypatch, "full", follow=False) == pytest.approx(1080 / 1920)
+    assert camera_box(monkeypatch, "split", follow=False) == pytest.approx(config.load()["edit"]["camera"]["split_aspect"])
+
+
+def test_a_behind_clip_in_the_edl_has_no_camera_unless_the_setting_allows_it(monkeypatch):
+    monkeypatch.setattr(planner.library, "load_index", lambda: ASSETS)
+    ws = words()
+    for follow, expect_camera in ((False, False), (True, True)):
+        behind_follows_cursor(monkeypatch, follow)
+        monkeypatch.setattr(planner.camera_mod, "camera_for", lambda path, w, h, start, length, box, *a, **k: Camera(
+            width=w, height=h, aspect=box, keys=[CameraKey(t=0, x=0.5, y=0.5)]))
+        d = planner.Decisions(hook="", emphasis=[], graphics=[], popups=[], sfx=[], music="",
+                              broll=[planner.BRollPick(asset="broll/rec.mov", from_word=2, to_word=7, mode="behind")])
+        edl = planner.to_edl("vid", "media/vid.mp4", [Segment(src_start=0, src_end=16.0)], ws, d, fmt="notebook-v3")
+        assert edl.broll[0].mode == "behind" and (edl.broll[0].camera is not None) == expect_camera

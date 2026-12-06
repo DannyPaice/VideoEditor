@@ -147,8 +147,10 @@ leave, and the format pushes in slowly on long takes, so never add a filler over
 - Proof: show, don't just say. When the brief's recording list ties a clip to a line, use that clip on that line (the \
 list is your only description of what a clip shows; never use a clip for something it doesn't show).
 - `behind` (a b-roll mode) fills the frame with the clip and puts the speaker, cut out, in front of it, smaller and \
-low in the frame. Use it for at most two clips: where the speaker is talking *about* something on a screen \
-(a recording of the thing they just described) and being seen next to it matters. Everywhere else use full or split. \
+low in the frame. Use it for at most two clips, for scenic or generated b-roll where being seen in front of it \
+adds something (the thing they are describing, a place, an animation made for it). It never gets the \
+cursor-following camera, so do not put a screen recording behind the speaker: it would sit centred and mostly \
+hidden. Screen recordings go split or full, where the camera follows the cursor. Everywhere else use full or split. \
 The editor changes it to split/full for any look that can't draw it.
 - Each b-roll spans 1.5-5s of speech. "split" is a wide card above the speaker: only for landscape clips. Portrait \
 clips go "full" (or in a phone pop-up). Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s \
@@ -403,6 +405,8 @@ def broll_camera(asset, pick: BRollPick, words: list[Word], span: tuple[float, f
     Never fails the plan: the camera is an improvement over a still crop, so a problem is reported and skipped."""
     if asset.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) or not asset.width or not asset.height:
         return None
+    if mode == "behind" and not (config.load().get("cutout") or {}).get("camera", False):
+        return None  # green screen and cursor-follow don't run together (config cutout.camera turns that back on)
     out = config.load()["output"]
     frame_w, frame_h = size or (out["width"], out["height"])
     if mode == "split":
