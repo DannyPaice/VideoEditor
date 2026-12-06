@@ -113,14 +113,15 @@ def _frame(path: Path, t: float, out: Path, width: int | None = None) -> None:
                    check=True, capture_output=True)
 
 
-def read_text(image: Path) -> list[str]:
-    """Lines of text Apple Vision finds in an image. Empty where Vision isn't available (not macOS) or fails."""
+def read_boxes(image: Path) -> list[tuple[str, float, float, float, float]]:
+    """Text Apple Vision finds in an image, with where it is: (text, x, y, w, h) as fractions of the image, measured
+    from the top-left. Empty where Vision isn't available (not macOS) or fails."""
+    global _warned
     try:
         import Vision
         from Foundation import NSURL
     except ImportError:
         return []
-    global _warned
     try:
         # Options must be None: an empty dict raises "NSInvalidArgumentException - key does not exist".
         handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(NSURL.fileURLWithPath_(str(image)), None)
@@ -130,17 +131,24 @@ def read_text(image: Path) -> list[str]:
         ok, err = handler.performRequests_error_([request], None)
         if not ok:
             raise RuntimeError(err)
-        lines = []
+        found = []
         for obs in request.results() or []:
             top = obs.topCandidates_(1)
             if top:
-                lines.append(str(top[0].string()))
-        return lines
+                box = obs.boundingBox()  # normalised, origin at the bottom-left
+                x, y, w, h = (float(v) for v in (box.origin.x, box.origin.y, box.size.width, box.size.height))
+                found.append((str(top[0].string()), x, 1 - y - h, w, h))
+        return found
     except Exception as e:  # noqa: BLE001 - OCR is a bonus; never stop indexing over it, but say it isn't working
         if not _warned:
             _warned = True
             print(f"  ! couldn't read text on screen (Apple Vision): {e}")
         return []
+
+
+def read_text(image: Path) -> list[str]:
+    """Lines of text Apple Vision finds in an image (see read_boxes)."""
+    return [text for text, *_ in read_boxes(image)]
 
 
 def clean_text(lines: list[str], limit: int) -> str:

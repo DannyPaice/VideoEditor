@@ -3,7 +3,8 @@ import {
   AbsoluteFill, Audio, Img, interpolate, Loop, OffthreadVideo, Sequence, spring, staticFile,
   useCurrentFrame, useVideoConfig,
 } from "remotion";
-import type { BRoll, Music, PopUp, SoundEffect } from "../edl.types";
+import type { BRoll, Camera, Music, PopUp, SoundEffect } from "../edl.types";
+import { cameraAt, cameraStyle } from "./motion";
 import type { Theme } from "../formats/clean-bold-v1/theme";
 import { LogoTile, stripMarks } from "./notebook/hand";
 import { cardBox } from "../graphics/primitives";
@@ -23,6 +24,20 @@ const KenBurns: React.FC<{ src: string; len: number; index: number; still?: bool
   );
 };
 
+// A screen recording seen through a virtual camera that pans and zooms (BRoll.camera). Frames inside the b-roll's
+// Sequence start at 0, and camera key times are measured from the start of the slot, so they line up.
+const CameraVideo: React.FC<{ b: BRoll; camera: Camera }> = ({ b, camera }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const view = cameraAt(camera, frame / fps);
+  return (
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      <OffthreadVideo muted src={lib(b.asset)} trimBefore={Math.round((b.src_start ?? 0) * fps)}
+        style={{ ...cameraStyle(view, camera), objectFit: "fill" }} />
+    </AbsoluteFill>
+  );
+};
+
 const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }> = ({ b, theme, len, index }) => {
   const frame = useCurrentFrame();
   const { fps, height } = useVideoConfig();
@@ -31,6 +46,8 @@ const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }
   const out = animate ? interpolate(frame, [len - 4, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   const video = isStill(b.asset) ? (
     <KenBurns src={lib(b.asset)} len={len} index={index} still={!animate} />
+  ) : b.camera ? (
+    <CameraVideo b={b} camera={b.camera} />
   ) : (
     <OffthreadVideo muted src={lib(b.asset)} trimBefore={Math.round((b.src_start ?? 0) * fps)}
       style={{ width: "100%", height: "100%", objectFit: "cover" }} />

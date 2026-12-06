@@ -29,6 +29,25 @@ class Word(BaseModel):
     emphasis: bool = False
 
 
+class CameraKey(BaseModel):
+    t: float = Field(ge=0, description="Seconds from the start of the b-roll slot (not the output timeline)")
+    x: float = Field(ge=0, le=1, description="Centre of the view across the recording, 0 = left edge, 1 = right edge")
+    y: float = Field(ge=0, le=1, description="Centre of the view down the recording, 0 = top edge, 1 = bottom edge")
+    zoom: float = Field(1.0, ge=1.0, le=4.0, description="1 = the recording fills the box (cover); 2 = twice as close")
+
+
+class Camera(BaseModel):
+    """A virtual camera over a screen recording: it pans and zooms to follow the cursor and what is being said.
+
+    Hand-editable. The renderer interpolates between keys, so a handful of them is enough."""
+
+    width: int = Field(gt=0, description="Size of the recording in pixels (gives its aspect ratio)")
+    height: int = Field(gt=0)
+    aspect: float = Field(gt=0, description="Width / height of the box the keys were planned for; used to keep "
+                          "the view inside the recording")
+    keys: list[CameraKey] = Field(min_length=1)
+
+
 class BRoll(BaseModel):
     asset: str = Field(description="Path relative to library/, e.g. broll/laptop-typing.mp4")
     start: float
@@ -36,6 +55,7 @@ class BRoll(BaseModel):
     mode: Literal["full", "split"] = "full"  # full = covers speaker, split = top half
     src_start: float = Field(0.0, ge=0, description="Second of the asset's own video to start playing from "
                              "(ignored for stills); lets a clip begin partway into a long recording")
+    camera: Camera | None = Field(None, description="Pan and zoom over a screen recording; null = a still crop")
 
 
 PopUpPosition = Literal["top", "center", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]

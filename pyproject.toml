@@ -16,6 +16,7 @@ dependencies = [
     "truststore>=0.10",
     "pyobjc-framework-vision>=10 ; sys_platform == 'darwin'",
     "pyobjc-framework-quartz>=10 ; sys_platform == 'darwin'",
+    "opencv-python-headless>=5.1.0.95",
 ]
 
 [project.scripts]

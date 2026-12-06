@@ -38,6 +38,35 @@ export type Mode = "full" | "split";
  * Second of the asset's own video to start playing from (ignored for stills); lets a clip begin partway into a long recording
  */
 export type SrcStart1 = number;
+/**
+ * Size of the recording in pixels (gives its aspect ratio)
+ */
+export type Width1 = number;
+export type Height1 = number;
+/**
+ * Width / height of the box the keys were planned for; used to keep the view inside the recording
+ */
+export type Aspect = number;
+/**
+ * @minItems 1
+ */
+export type Keys = [CameraKey, ...CameraKey[]];
+/**
+ * Seconds from the start of the b-roll slot (not the output timeline)
+ */
+export type T = number;
+/**
+ * Centre of the view across the recording, 0 = left edge, 1 = right edge
+ */
+export type X = number;
+/**
+ * Centre of the view down the recording, 0 = top edge, 1 = bottom edge
+ */
+export type Y = number;
+/**
+ * 1 = the recording fills the box (cover); 2 = twice as close
+ */
+export type Zoom1 = number;
 export type Broll = BRoll[];
 export type Kind = "text" | "emoji" | "image" | "video" | "title" | "statement" | "logo" | "phone";
 /**
@@ -133,7 +162,7 @@ export type Graphics = Graphic[];
 export type Start5 = number;
 export type End4 = number;
 export type Scale = number;
-export type Zooms = Zoom1[];
+export type Zooms = Zoom2[];
 export type Asset2 = string;
 export type Volume1 = number;
 /**
@@ -204,6 +233,27 @@ export interface BRoll {
   end: End1;
   mode?: Mode;
   src_start?: SrcStart1;
+  /**
+   * Pan and zoom over a screen recording; null = a still crop
+   */
+  camera?: Camera | null;
+}
+/**
+ * A virtual camera over a screen recording: it pans and zooms to follow the cursor and what is being said.
+ *
+ * Hand-editable. The renderer interpolates between keys, so a handful of them is enough.
+ */
+export interface Camera {
+  width: Width1;
+  height: Height1;
+  aspect: Aspect;
+  keys: Keys;
+}
+export interface CameraKey {
+  t: T;
+  x: X;
+  y: Y;
+  zoom?: Zoom1;
 }
 /**
  * Something that pops in over the speaker.
@@ -375,7 +425,7 @@ export interface CustomSpec {
 /**
  * Deliberate instant punch-in on the speaker for a key line (multiplies any Segment.zoom).
  */
-export interface Zoom1 {
+export interface Zoom2 {
   start: Start5;
   end: End4;
   scale?: Scale;

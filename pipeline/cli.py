@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from pathlib import Path
 from typing import Optional
 
 import typer
@@ -166,6 +167,32 @@ def plan(video: str, notes: Optional[str] = None, api: bool = API, handoff_: boo
         raise typer.Exit(1)
     if not _plan(steps.find_raw(video), notes=notes, mode=_mode(api, handoff_, rules), fmt=fmt):
         raise typer.Exit(3)
+
+
+@app.command("camera")
+def camera_cmd(asset: str, at: str = typer.Option("0", "--at", help="Where to start, as seconds or m:ss"),
+               length: float = typer.Option(6.0, "--len", help="Seconds to cover"),
+               aspect: str = typer.Option("9:16", help="The box it will be shown in: 9:16, 16:9, split, or a number")):
+    """Preview the camera for a screen recording: writes work/_camera/<asset>.mp4 (whole screen + what it shows)."""
+    from . import camera as cam_mod
+    from .ingest import display_size
+
+    path = next((p for p in (Path(asset), config.LIBRARY / asset, config.LIBRARY / "broll" / asset) if p.is_file()), None)
+    if not path:
+        raise typer.BadParameter(f"{asset} isn't a file or a library clip")
+    size = display_size(path)
+    mins, _, secs = at.rpartition(":")
+    start = float(secs) + (60 * float(mins) if mins else 0)
+    shapes = {"9:16": 9 / 16, "16:9": 16 / 9, "split": cam_mod.cfg()["split_aspect"]}
+    box = shapes.get(aspect) or float(aspect)
+    samples = cam_mod.track(path, start, length)
+    print(f"cursor found in {cam_mod.cursor_share(samples):.0%} of {len(samples)} frames")
+    cam = cam_mod.camera_for(path, size[0], size[1], start, length, box)
+    if not cam:
+        print("not treated as a screen recording (no cursor, and little text): no camera")
+        return
+    out = cam_mod.preview(path, start, length, cam, config.WORK / "_camera" / f"{path.stem}-{aspect.replace(':', 'x')}.mp4", samples)
+    print(f"✓ {out}")
 
 
 @app.command("graphic-check")
