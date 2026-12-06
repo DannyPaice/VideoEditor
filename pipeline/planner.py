@@ -24,6 +24,9 @@ class BRollPick(BaseModel):
     from_word: int
     to_word: int
     mode: Literal["full", "split"]
+    src_start: float = Field(
+        default=0.0, description="Second of the clip to start playing from, when the brief names a moment "
+        "(`file@m:ss`) in a long recording; else 0")
 
 
 class PopUpPick(BaseModel):
@@ -134,6 +137,8 @@ list is your only description of what a clip shows; never use a clip for somethi
 - Each b-roll spans 1.5-5s of speech. "split" is a wide card above the speaker: only for landscape clips. Portrait \
 clips go "full" (or in a phone pop-up). Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s \
 to be read.
+- A long recording plays from its start unless you set `src_start`. When the brief names a moment in a clip \
+(e.g. "`rec.mov@4:12`" = 4 minutes 12 seconds in), set `src_start` to that many seconds (252); otherwise leave it 0.
 - Cold open: a silent ~1s clip of the result, shown before the first word. Set `cold_open` ONLY when the brief names \
 one (e.g. "Cold open: `file.mov`") and that file is in the library; otherwise null. It is added before the \
 transcript, so it doesn't use any words and doesn't count towards overlay limits.
@@ -358,6 +363,16 @@ def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
         return None
 
 
+def broll_src_start(wanted: float, asset, seconds: float) -> float:
+    """Where a b-roll video starts inside its file: 0 for stills, and never so late that the clip runs out.
+
+    A moment too close to the end of the file is pulled back so the b-roll still plays for its whole slot; a clip
+    shorter than the slot starts at 0 (nothing to skip into)."""
+    if asset.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) or wanted <= 0 or asset.duration <= 0:
+        return 0.0
+    return round(max(0.0, min(wanted, asset.duration - seconds)), 3)
+
+
 def cold_open_from_pick(pick: ColdOpenPick | None, assets: dict, seconds: float, fps: int) -> ColdOpen | None:
     """None unless the clip is a usable library visual with at least half a second to show."""
     asset = assets.get(pick.asset) if pick else None
@@ -415,7 +430,9 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
             mode = "split" if "/fetched/screenshot/" in p.asset else p.mode  # full-frame crop cuts page text
             if landscape or assets[p.asset].shape == "portrait":  # landscape: b-roll fills the wide frame
                 mode = "full"  # the wide split card would crop a tall clip to a strip
-            broll.append(BRoll(asset=p.asset, start=span[0], end=min(span[1], duration), mode=mode))
+            end = min(span[1], duration)
+            src_start = broll_src_start(p.src_start, assets[p.asset], end - span[0])
+            broll.append(BRoll(asset=p.asset, start=span[0], end=end, mode=mode, src_start=src_start))
     popups = []
     for p in sorted(d.popups, key=lambda p: p.from_word):
         span = _span(words, p.from_word, p.to_word)

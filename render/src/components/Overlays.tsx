@@ -32,7 +32,8 @@ const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }
   const video = isStill(b.asset) ? (
     <KenBurns src={lib(b.asset)} len={len} index={index} still={!animate} />
   ) : (
-    <OffthreadVideo muted src={lib(b.asset)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+    <OffthreadVideo muted src={lib(b.asset)} trimBefore={Math.round((b.src_start ?? 0) * fps)}
+      style={{ width: "100%", height: "100%", objectFit: "cover" }} />
   );
   if (b.mode === "split") {
     const m = theme.broll.splitMargin;

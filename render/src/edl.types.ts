@@ -34,6 +34,10 @@ export type Asset = string;
 export type Start1 = number;
 export type End1 = number;
 export type Mode = "full" | "split";
+/**
+ * Second of the asset's own video to start playing from (ignored for stills); lets a clip begin partway into a long recording
+ */
+export type SrcStart1 = number;
 export type Broll = BRoll[];
 export type Kind = "text" | "emoji" | "image" | "video" | "title" | "statement" | "logo" | "phone";
 /**
@@ -199,6 +203,7 @@ export interface BRoll {
   start: Start1;
   end: End1;
   mode?: Mode;
+  src_start?: SrcStart1;
 }
 /**
  * Something that pops in over the speaker.

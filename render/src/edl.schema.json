@@ -115,6 +115,13 @@
      ],
      "title": "Mode",
      "type": "string"
+    },
+    "src_start": {
+     "default": 0.0,
+     "description": "Second of the asset's own video to start playing from (ignored for stills); lets a clip begin partway into a long recording",
+     "minimum": 0,
+     "title": "Src Start",
+     "type": "number"
     }
    },
    "required": [

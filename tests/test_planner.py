@@ -140,6 +140,40 @@ def test_screenshot_broll_is_forced_to_split(monkeypatch):
     assert planner.to_edl("t", "m", segs(6.0), ws, d).broll[0].mode == "split"
 
 
+def _long_recording(monkeypatch, path="broll/rec.mov", duration=100.0):
+    rec = Asset(path=path, kind="broll", tags=["rec"], duration=duration)
+    monkeypatch.setattr(planner.library, "load_index", lambda: [*ASSETS, rec])
+    return rec
+
+
+def _src_start_for(wanted, monkeypatch, path="broll/rec.mov", duration=100.0, **kw):
+    rec = _long_recording(monkeypatch, path, duration)
+    ws = words_from("one two three four five six seven eight nine ten")
+    pick = planner.BRollPick(asset=rec.path, from_word=1, to_word=5, mode="full", src_start=wanted, **kw)
+    return planner.to_edl("t", "m", segs(6.0), ws, decisions(broll=[pick])).broll[0]
+
+
+def test_broll_starts_partway_into_a_long_recording(monkeypatch):
+    assert _src_start_for(42.5, monkeypatch).src_start == 42.5
+
+
+def test_broll_start_defaults_to_the_beginning(monkeypatch):
+    ws = words_from("one two three four five six seven eight nine ten")
+    d = decisions(broll=[planner.BRollPick(asset="broll/server-rack.mp4", from_word=1, to_word=4, mode="full")])
+    assert planner.to_edl("t", "m", segs(6.0), ws, d).broll[0].src_start == 0.0
+    assert BRoll(asset="a", start=0, end=1).src_start == 0.0  # an EDL written before src_start still loads
+
+
+def test_broll_start_is_pulled_back_so_the_clip_does_not_run_out(monkeypatch):
+    b = _src_start_for(99.0, monkeypatch)
+    assert b.src_start == pytest.approx(100.0 - (b.end - b.start))
+
+
+def test_broll_start_ignores_negative_and_stills(monkeypatch):
+    assert _src_start_for(-5, monkeypatch).src_start == 0.0
+    assert _src_start_for(30, monkeypatch, path="broll/shot.png").src_start == 0.0
+
+
 def test_zooms_drop_overlaps_and_full_broll_and_clamp_scale():
     ws = words_from("one two three four five six seven eight nine ten")
     d = planner.Decisions(

@@ -34,6 +34,8 @@ class BRoll(BaseModel):
     start: float
     end: float
     mode: Literal["full", "split"] = "full"  # full = covers speaker, split = top half
+    src_start: float = Field(0.0, ge=0, description="Second of the asset's own video to start playing from "
+                             "(ignored for stills); lets a clip begin partway into a long recording")
 
 
 PopUpPosition = Literal["top", "center", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]
