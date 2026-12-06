@@ -401,11 +401,16 @@ def broll_camera(asset, pick: BRollPick, words: list[Word], span: tuple[float, f
     Never fails the plan: the camera is an improvement over a still crop, so a problem is reported and skipped."""
     if asset.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) or not asset.width or not asset.height:
         return None
+    out = config.load()["output"]
+    frame_w, frame_h = size or (out["width"], out["height"])
     if mode == "split":
         box = camera_mod.cfg()["split_aspect"]
+    elif mode == "behind" and frame_h > frame_w:
+        # The speaker covers the lower part of the frame, so a recording is planned for (and drawn in) the strip above
+        # their head: the camera aims at what can be seen. The renderer sizes that strip from this aspect.
+        box = frame_w / (frame_h * float((config.load().get("cutout") or {}).get("view", 0.44)))
     else:
-        out = config.load()["output"]
-        box = (size[0] / size[1]) if size else out["width"] / out["height"]
+        box = frame_w / frame_h
     lo, hi = sorted((pick.from_word, pick.to_word))
     spoken = [(w.text, round(w.start - span[0], 2)) for w in words[lo:hi + 1] if w.start >= span[0] - 0.01]
     hints = [(round(words[h.at_word].start - span[0], 2), h.text) for h in pick.focus if 0 <= h.at_word < len(words)]

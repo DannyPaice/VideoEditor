@@ -40,7 +40,7 @@ const CameraVideo: React.FC<{ b: BRoll; camera: Camera }> = ({ b, camera }) => {
 
 const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }> = ({ b, theme, len, index }) => {
   const frame = useCurrentFrame();
-  const { fps, height } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const animate = theme.motion.transitions && !theme.broll.cut;
   const inP = animate ? spring({ frame, fps, config: { damping: 18, stiffness: 180 } }) : 1;
   const out = animate ? interpolate(frame, [len - 4, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
@@ -58,6 +58,17 @@ const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }
       <AbsoluteFill style={{ ...cardBox({ ...theme, broll: { ...theme.broll, splitMargin: m } }, height), opacity: out }}>
         <div style={{ width: "100%", height: "100%", borderRadius: theme.broll.splitRadius, overflow: "hidden",
           transform: `translateY(${(1 - inP) * -60}px)`, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
+          {video}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  if (b.mode === "behind" && b.camera && width / b.camera.aspect < height - 1) {
+    // A screen recording behind the speaker: shown in the strip above their head (its height comes from the camera's
+    // aspect, which the planner set for exactly this), dark below where the cut-out speaker stands.
+    return (
+      <AbsoluteFill style={{ opacity: Math.min(inP * 1.5, 1) * out, backgroundColor: "#0b0b0b" }}>
+        <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: width / b.camera.aspect, overflow: "hidden" }}>
           {video}
         </div>
       </AbsoluteFill>

@@ -295,3 +295,29 @@ def test_different_ranges_are_a_different_cutout(sandbox, monkeypatch):
     matte.make("vid", sandbox, quiet, ranges=[(1.0, 2.0)])
     matte.make("vid", sandbox, quiet, ranges=[(1.0, 3.0)])
     assert calls == [[(1.0, 2.0)], [(1.0, 3.0)]]
+
+
+# --- a screen recording behind the speaker is planned for the strip above their head --------------------------------
+
+
+def camera_box(monkeypatch, mode, size=None):
+    seen = []
+    monkeypatch.setattr(planner.library, "load_index", lambda: ASSETS)
+    monkeypatch.setattr(planner.camera_mod, "camera_for", lambda path, w, h, start, length, box, *a, **k: seen.append(box))
+    d = planner.Decisions(hook="", emphasis=[], graphics=[], popups=[], sfx=[], music="",
+                          broll=[planner.BRollPick(asset="broll/rec.mov", from_word=2, to_word=7, mode=mode)])
+    planner.to_edl("vid", "media/vid.mp4", [Segment(src_start=0, src_end=16.0)], words(), d, fmt="notebook-v3", size=size)
+    return seen[0]
+
+
+def test_behind_in_a_portrait_reel_plans_the_camera_for_the_strip_above_the_head(monkeypatch):
+    view = config.load()["cutout"]["view"]
+    box = camera_box(monkeypatch, "behind")
+    assert box == pytest.approx(1080 / (1920 * view))
+    assert 1080 / box < 1920 * 0.5  # a strip, well short of the whole frame
+
+
+def test_behind_in_a_landscape_reel_and_other_modes_use_their_usual_box(monkeypatch):
+    assert camera_box(monkeypatch, "behind", size=(1920, 1080)) == pytest.approx(16 / 9)
+    assert camera_box(monkeypatch, "full") == pytest.approx(1080 / 1920)
+    assert camera_box(monkeypatch, "split") == pytest.approx(config.load()["edit"]["camera"]["split_aspect"])
