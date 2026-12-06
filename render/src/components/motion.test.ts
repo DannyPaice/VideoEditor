@@ -95,40 +95,50 @@ describe("screen-recording camera", () => {
 
 
 describe("pan between back-to-back b-roll", () => {
-  const pan = { seconds: 0.6, maxGap: 0.5 }; // 18 frames at 30 fps
+  const pan = { seconds: 0.7, maxGap: 0.5 }; // 21 frames at 30 fps
+  const none = { panIn: false, outFrom: -1, extra: 0 };
   const clips = (...c: [number, number, string?][]) => c.map(([start, end, mode]) => ({ start, end, mode: mode ?? "full" }));
 
   it("does nothing without a pan setting (older formats)", () => {
-    expect(panPlan(clips([1, 3], [3, 5]), 30, undefined)).toEqual([
-      { panIn: false, outFrom: -1, extra: 0 }, { panIn: false, outFrom: -1, extra: 0 }]);
+    expect(panPlan(clips([1, 3], [3, 5]), 30, undefined)).toEqual([none, none]);
   });
-  it("pans from a clip straight into the next one", () => {
+  it("pans from a full-screen clip straight into the next one", () => {
     const [a, b] = panPlan(clips([1, 3], [3, 5]), 30, pan);
-    expect(a).toEqual({ panIn: false, outFrom: 60, extra: 18 }); // leaves when the next one starts, 18 frames later
+    expect(a).toEqual({ panIn: false, outFrom: 60, extra: 21 }); // leaves when the next one starts, 21 frames later
     expect(b.panIn).toBe(true);
   });
   it("keeps the first clip up through a short gap, so the speaker never shows between them", () => {
     const [a, b] = panPlan(clips([1, 3], [3.3, 5]), 30, pan);
-    expect(a).toEqual({ panIn: false, outFrom: 69, extra: 9 + 18 });
+    expect(a).toEqual({ panIn: false, outFrom: 69, extra: 9 + 21 });
     expect(b.panIn).toBe(true);
   });
-  it("only applies clip to clip: a longer gap, a lone clip or a behind clip is left alone", () => {
-    const none = { panIn: false, outFrom: -1, extra: 0 };
+  it("never pans when the speaker is in frame: a split or behind clip on either side is a plain cut", () => {
+    for (const mode of ["split", "behind"]) {
+      expect(panPlan(clips([1, 3, mode], [3, 5]), 30, pan)).toEqual([none, none]);
+      expect(panPlan(clips([1, 3], [3, 5, mode]), 30, pan)).toEqual([none, none]);
+      expect(panPlan(clips([1, 3, mode], [3, 5, mode]), 30, pan)).toEqual([none, none]);
+    }
+  });
+  it("leaves a longer gap and a lone clip alone", () => {
     expect(panPlan(clips([1, 3], [4, 5]), 30, pan)).toEqual([none, none]); // a 1 s gap is a real cut back to the speaker
     expect(panPlan(clips([1, 3]), 30, pan)).toEqual([none]);
-    expect(panPlan(clips([1, 3, "behind"], [3, 5]), 30, pan)).toEqual([none, none]);
-    expect(panPlan(clips([1, 3], [3, 5, "behind"]), 30, pan)).toEqual([none, none]);
   });
-  it("chains three clips, whatever order they are listed in", () => {
+  it("chains three clips, whatever order they are listed in, and skips the one a split card breaks", () => {
     const [a, b, c] = panPlan(clips([5, 7], [1, 3], [3, 5]), 30, pan);
     expect(b.outFrom).toBe(60); expect(c.panIn && c.outFrom === 60).toBe(true); expect(a.panIn).toBe(true);
+    const [x, y, z] = panPlan(clips([1, 3], [3, 5, "split"], [5, 7]), 30, pan);
+    expect([x, y, z]).toEqual([none, none, none]);
   });
-  it("moves smoothly and never faster than about two widths a second", () => {
-    const frames = 18;
+  it("speeds up slowly, is quickest in the middle and slows to a stop, never faster than about 2.2 widths a second", () => {
+    const frames = 21;
     const p = Array.from({ length: frames + 1 }, (_, f) => panProgress(f, 0, frames));
     expect(p[0]).toBe(0); expect(p[frames]).toBe(1); expect(panProgress(-5, 0, frames)).toBe(0); expect(panProgress(99, 0, frames)).toBe(1);
     const steps = p.slice(1).map((v, i) => v - p[i]);
     expect(steps.every((d) => d > 0)).toBe(true); // never stalls or reverses mid-way
-    expect(Math.max(...steps) * 30).toBeLessThan(2.2); // widths per second at 30 fps
+    const fastest = steps.indexOf(Math.max(...steps));
+    expect(fastest).toBeGreaterThanOrEqual(frames / 2 - 2); expect(fastest).toBeLessThanOrEqual(frames / 2 + 1);
+    expect(steps[0]).toBeLessThan(steps[fastest] / 5); // a slow start ...
+    expect(steps[frames - 1]).toBeLessThan(steps[fastest] / 5); // ... and a soft landing
+    expect(Math.max(...steps) * 30).toBeLessThan(2.2);
   });
 });

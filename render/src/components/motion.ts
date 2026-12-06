@@ -39,9 +39,10 @@ export type PanSlot = {
 };
 
 /**
- * Which b-roll clips pan into each other. Only clip -> clip: a clip followed by another within `maxGap` seconds.
- * The first stays up through the gap, then both move left together over `seconds` (the speaker is never shown in
- * between). "behind" clips are left out: the cut-out of the speaker is tied to their own frames.
+ * Which b-roll clips pan into each other. Only full-screen clip -> full-screen clip (a clip followed by another
+ * within `maxGap` seconds), so the speaker is never in frame during a pan: a split card or a "behind" clip, on
+ * either side, is a plain instant cut. The first clip stays up through a short gap, then both move left together
+ * over `seconds`.
  */
 export const panPlan = (items: { start: number; end: number; mode?: string }[], fps: number, pan?: Pan): PanSlot[] => {
   const slots: PanSlot[] = items.map(() => ({ panIn: false, outFrom: -1, extra: 0 }));
@@ -52,7 +53,7 @@ export const panPlan = (items: { start: number; end: number; mode?: string }[], 
     const j = order[n + 1]; // the clip that comes next in time
     if (j === undefined) return;
     const a = items[i], b = items[j];
-    if (a.mode === "behind" || b.mode === "behind" || b.start < a.end - 1e-6 || b.start - a.end > pan.maxGap + 1e-6) return;
+    if (a.mode !== "full" || b.mode !== "full" || b.start < a.end - 1e-6 || b.start - a.end > pan.maxGap + 1e-6) return;
     const aStart = Math.round(a.start * fps), aEnd = Math.round(a.end * fps), bStart = Math.round(b.start * fps);
     slots[j].panIn = true;
     slots[i].outFrom = bStart - aStart;
@@ -61,10 +62,10 @@ export const panPlan = (items: { start: number; end: number; mode?: string }[], 
   return slots;
 };
 
-/** How far through a pan we are (0-1): mostly steady speed, gentle at both ends, so text stays readable all the way. */
+/** How far through a pan we are (0-1): starts slowly, is quickest in the middle, eases to a stop as the next clip settles. */
 export const panProgress = (frame: number, from: number, frames: number): number => {
   const t = Math.min(1, Math.max(0, (frame - from) / Math.max(1, frames)));
-  return 0.5 * t + 0.5 * (t * t * (3 - 2 * t));
+  return t * t * (3 - 2 * t);
 };
 
 // Group words into short on-screen chunks: break on sentence punctuation, pauses, maxWords, or (when set)
