@@ -52,7 +52,8 @@ class BRoll(BaseModel):
     asset: str = Field(description="Path relative to library/, e.g. broll/laptop-typing.mp4")
     start: float
     end: float
-    mode: Literal["full", "split"] = "full"  # full = covers speaker, split = top half
+    # full = covers the speaker, split = top half, behind = fills the frame with the speaker cut out in front of it
+    mode: Literal["full", "split", "behind"] = "full"
     src_start: float = Field(0.0, ge=0, description="Second of the asset's own video to start playing from "
                              "(ignored for stills); lets a clip begin partway into a long recording")
     camera: Camera | None = Field(None, description="Pan and zoom over a screen recording; null = a still crop")
@@ -310,9 +311,14 @@ class EDL(BaseModel):
     music: Music | None = None
     cover: Cover | None = None
     cold_open: ColdOpen | None = None
+    cutout: str | None = Field(None, description="The speaker with the background removed (transparent WebM), "
+                               "relative to render/public/; needed for any b-roll in mode 'behind'")
 
     @model_validator(mode="after")
     def _check_bounds(self) -> EDL:
+        if any(b.mode == "behind" for b in self.broll) and not self.cutout:
+            raise ValueError("b-roll in mode 'behind' needs a cutout; `reel cutout <id>` makes one "
+                             "(plan, preview and render do it for you)")
         for item in [*self.broll, *self.popups, *self.graphics, *self.zooms]:
             if not (0 <= item.start < item.end <= self.duration + 0.05):
                 raise ValueError(f"{type(item).__name__} {item.start}-{item.end} outside 0-{self.duration}")

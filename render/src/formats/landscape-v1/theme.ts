@@ -7,7 +7,7 @@ import type { Theme } from "../clean-bold-v1/theme";
 export const theme: Theme = {
   ...v3,
   layout: { ...v3.layout, topCard: 0.08, safeTop: 0.06, cardBottom: 0.42, faceY: 0.4 },
-  captions: { ...v3.captions, top: 0.78, fontSize: 64, maxChars: 22 },
+  captions: { ...v3.captions, top: 0.78, behindTop: 0.87, fontSize: 64, maxChars: 22 },
   hook: { ...v3.hook, fontSize: 60 },
   popup: { ...v3.popup, fontSize: 52 },
   codeCard: { side: 420, padding: 24, maxFont: 46, titleSize: 42, headings: true }, // a centred card, not a full-width band over the head

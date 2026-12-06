@@ -29,7 +29,7 @@ class BRollPick(BaseModel):
     asset: str
     from_word: int
     to_word: int
-    mode: Literal["full", "split"]
+    mode: Literal["full", "split", "behind"]
     moment: int | None = Field(
         default=None, description="Long recordings only: the number (#n in the library list) of the moment "
         "that shows what the speaker is saying; the clip starts there. Null for other clips")
@@ -146,6 +146,10 @@ highlight as the speaker refers to it, a pop-up, a zoom. The editor adds punch-i
 leave, and the format pushes in slowly on long takes, so never add a filler overlay just to fill time.
 - Proof: show, don't just say. When the brief's recording list ties a clip to a line, use that clip on that line (the \
 list is your only description of what a clip shows; never use a clip for something it doesn't show).
+- `behind` (a b-roll mode) fills the frame with the clip and puts the speaker, cut out, in front of it, smaller and \
+low in the frame. Use it for at most two clips: where the speaker is talking *about* something on a screen \
+(a recording of the thing they just described) and being seen next to it matters. Everywhere else use full or split. \
+The editor changes it to split/full for any look that can't draw it.
 - Each b-roll spans 1.5-5s of speech. "split" is a wide card above the speaker: only for landscape clips. Portrait \
 clips go "full" (or in a phone pop-up). Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s \
 to be read.
@@ -463,6 +467,7 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
             graphics.append(g)
 
     broll = []
+    cutout_cfg, behind_used = cfg.get("cutout") or {}, 0
     for p in sorted(d.broll, key=lambda p: p.from_word):
         span = _span(words, p.from_word, p.to_word)
         if span and known.get(p.asset) == "broll" and free(*span):
@@ -470,6 +475,12 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
             mode = "split" if "/fetched/screenshot/" in p.asset else p.mode  # full-frame crop cuts page text
             if landscape or assets[p.asset].shape == "portrait":  # landscape: b-roll fills the wide frame
                 mode = "full"  # the wide split card would crop a tall clip to a strip
+            if p.mode == "behind" and "/fetched/screenshot/" not in p.asset:
+                if cutout_cfg.get("method") and (fmt or cfg["format"]) in cutout_cfg.get("formats", []) \
+                        and behind_used < cutout_cfg.get("max_behind", 2):
+                    mode, behind_used = "behind", behind_used + 1  # fills the frame, any clip shape
+                elif not (landscape or assets[p.asset].shape == "portrait"):
+                    mode = "split" if assets[p.asset].shape == "landscape" else "full"  # the format can't draw it
             end = min(span[1], duration)
             wanted = p.src_start
             if wanted <= 0 and p.moment is not None and 0 <= p.moment < len(assets[p.asset].moments):
@@ -506,7 +517,7 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
 
     # Punch-ins sit on the speaker layer, so they only clash with each other (and are pointless under full b-roll).
     zooms: list[Zoom] = []
-    hidden = [(b.start, b.end) for b in broll if b.mode == "full"]
+    hidden = [(b.start, b.end) for b in broll if b.mode in ("full", "behind")]
     cuts = retention.cut_points(segments)
     for z in sorted(d.zooms, key=lambda z: z.from_word):
         span = _span(words, z.from_word, z.to_word)
@@ -522,7 +533,9 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
     edl = EDL(video_id=video_id, source=source_rel, format=fmt or cfg["format"], fps=out["fps"], width=(size or (out["width"], 0))[0],
               height=(size or (0, out["height"]))[1], duration=duration, hook=d.hook, segments=segments, words=words,
               broll=broll, popups=popups, sfx=sfx, graphics=graphics, zooms=zooms, music=music,
-              cover=cover_from_pick(d.cover, d.hook, words, duration, cover_title))
+              cover=cover_from_pick(d.cover, d.hook, words, duration, cover_title),
+              # The file itself is made by matte.make (plan and render do it); only its place is fixed here.
+              cutout=f"media/{video_id}.cutout.webm" if behind_used else None)
     edit_cfg = cfg.get("edit", {})
     edit_cfg = {**edit_cfg, **edit_cfg.get("formats", {}).get(edl.format, {})}  # per-format overrides
     retention.fill_static(edl, lambda e: [t for t, _ in review.visual_events(e)],

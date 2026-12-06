@@ -33,7 +33,7 @@ export type Words = Word[];
 export type Asset = string;
 export type Start1 = number;
 export type End1 = number;
-export type Mode = "full" | "split";
+export type Mode = "full" | "split" | "behind";
 /**
  * Second of the asset's own video to start playing from (ignored for stills); lets a clip begin partway into a long recording
  */
@@ -191,6 +191,10 @@ export type Duration1 = number;
  */
 export type StartFrom = number;
 export type Fit = "full" | "card";
+/**
+ * The speaker with the background removed (transparent WebM), relative to render/public/; needed for any b-roll in mode 'behind'
+ */
+export type Cutout = string | null;
 
 export interface EDL {
   schema_version?: SchemaVersion;
@@ -212,6 +216,7 @@ export interface EDL {
   music?: Music | null;
   cover?: Cover | null;
   cold_open?: ColdOpen | null;
+  cutout?: Cutout;
 }
 /**
  * A kept range of the source video, laid end-to-end on the output timeline.

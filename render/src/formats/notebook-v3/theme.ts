@@ -31,10 +31,12 @@ export const theme: Theme = {
     safeTop: 0.09,
     cardBottom: 0.385, // just above the top of the head when framed as the briefs describe
     faceY: 0.45,
+    behind: { scale: 0.78 }, // speaker cut out in front of "behind" b-roll, sitting on the bottom edge
     flow: { viewH: 480, nodeW: 280, nodeH: 150, maxFont: 50, wrapLabels: true },
   },
   captions: {
     top: 0.62, // a little below the middle, just under the chin
+    behindTop: 0.7, // the speaker is smaller and lower while b-roll plays behind them
     fontSize: 76,
     weight: 800,
     color: "#FFFFFF",

@@ -6,7 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from . import audio, briefs, claude, config, deadspace, handoff, jumps as jumps_mod, library, planner, review
+from . import audio, briefs, claude, config, deadspace, handoff, jumps as jumps_mod, library, matte, planner, review
 from .handoff import AwaitingHandoff, HandoffInvalid  # noqa: F401  (re-exported for the CLI)
 from .sources import candidates, needs as needs_mod
 from .edl import EDL
@@ -185,6 +185,8 @@ def plan(raw: Path, notes: str | None = None, mode: str | None = None, fmt: str 
     custom = build_custom_graphics(ing.video_id, words, decisions, kept, mode=mode, log=log)
     edl = planner.to_edl(ing.video_id, f"media/{ing.video_id}.mp4", segments, words, decisions, custom, fmt,
                          cover_title=brief.cover if brief else "", size=size)
+    if edl.cutout:  # b-roll with the speaker cut out in front of it: make the cut-out now, so preview is quick
+        matte.make(ing.video_id, ing.master, log, matte.source_ranges(edl))
     path = config.work_dir(ing.video_id) / "edl.json"
     path.write_text(edl.model_dump_json(indent=1))
     gap_at, gap = review.longest_gap([t for t, _ in review.visual_events(edl)], edl.duration)
@@ -205,6 +207,8 @@ def load_edl(video_id: str) -> EDL:
 def render(video_id: str, preview: bool = False, log=print) -> Path:
     edl = load_edl(video_id)
     wd = config.work_dir(video_id)
+    if edl.cutout:  # also covers a plan edited by hand to add a "behind" clip
+        matte.make(video_id, log=log, ranges=matte.source_ranges(edl))
     props = wd / "props.json"
     props.write_text(json.dumps({"edl": edl.model_dump(mode="json")}))
     raw_out = wd / ("preview.mp4" if preview else "render.mp4")

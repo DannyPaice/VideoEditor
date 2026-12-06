@@ -48,6 +48,14 @@ moments: # long clips (screen recordings) are split into labelled moments the pl
   scene_threshold: 0.1 # how much of the picture must change (0-1) to count as the screen changing
   text_chars: 220 # on-screen text kept per moment (read by Apple Vision; saved in library/moments.json, not the index)
 
+cutout: # the speaker cut out in front of b-roll (b-roll mode "behind")
+  method: vision # vision: Apple's person segmentation, any background; chromakey: a real green screen
+  quality: accurate # vision only: accurate (about 0.06 s a frame) | balanced | fast
+  max_behind: 2 # clips per video; it's a showpiece, not the default
+  formats: [notebook-v3, landscape-v1, landscape-cinematic-v1] # formats that draw it; elsewhere "behind" becomes full/split
+  chroma: { color: "0x00ff00", similarity: 0.14, blend: 0.08 } # chromakey only
+  edge: { feather_px: 3, contrast: 0.25, steady: 0.25, fill_holes: 0.08 } # vision only: soften the cut edge, tighten the mask, damp flicker, and close enclosed gaps (a held prop) up to this share of the frame (0 = off)
+
 review:
   auto: true # after every `reel preview`, build a review pack and ask Claude Code to review it (suggestions only)
   briefs_auto: true # review briefs you've marked with `reel film <id>` when they're new or changed

@@ -78,11 +78,15 @@ export type Theme = typeof theme & {
     // keeping them clear of the app's top bar and above the face.
     safeTop?: number;
     cardBottom?: number;
+    // "behind" b-roll: the speaker is cut out and drawn in front of it at this scale (1 = full size), sitting on
+    // the bottom edge. Formats without it draw "behind" clips as plain full b-roll.
+    behind?: { scale: number };
   };
   codeCard?: CodeCardStyle; // code graphics size their card to the text, so the text can be larger
   focus?: FocusStyle; // graphics pick out whatever is being talked about
   broll: typeof theme.broll & { cut?: boolean }; // b-roll appears and disappears instantly
   captions: typeof theme.captions & {
+    behindTop?: number; // caption position (fraction of height) while a "behind" clip is on, clear of the smaller speaker
     shadow?: string; // CSS text-shadow; used instead of the outline when stroke is 0
     emphasisColors?: string[]; // emphasised words cycle through these instead of emphasisColor
     playful?: boolean; // chunks tilt slightly and emphasised words wiggle

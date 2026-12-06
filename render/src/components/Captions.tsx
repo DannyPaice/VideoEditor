@@ -26,6 +26,7 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; 
   const shot = !c.byShot ? null
     : inside(broll.filter((b) => b.mode === "full")) ? c.byShot.broll
     : inside(zooms) ? c.byShot.zoom : null;
+  const behind = c.behindTop !== undefined && inside(broll.filter((b) => b.mode === "behind"));
   const size = c.fontSize * (shot?.scale ?? 1);
   const enter = theme.motion.transitions && !c.still
     ? spring({ frame: frame - Math.round(chunk[0].start * fps), fps,
@@ -40,7 +41,7 @@ export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; 
   const tilt = c.playful ? [-2.5, 1.5, -1, 2.5, -1.5][idx % 5] : 0;
 
   return (
-    <AbsoluteFill style={{ top: height * (shot?.top ?? c.top), height: "auto", alignItems: "center" }}>
+    <AbsoluteFill style={{ top: height * (behind ? c.behindTop! : shot?.top ?? c.top), height: "auto", alignItems: "center" }}>
       <div
         style={{
           display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: c.emphasisFont ? "baseline" : undefined, gap: "0 22px", padding: "0 70px",

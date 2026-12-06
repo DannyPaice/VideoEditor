@@ -195,6 +195,28 @@ def camera_cmd(asset: str, at: str = typer.Option("0", "--at", help="Where to st
     print(f"✓ {out}")
 
 
+@app.command("cutout")
+def cutout_cmd(video: str, check: bool = typer.Option(True, "--check/--no-check", help="Also write a sheet of frames on green"),
+               all_: bool = typer.Option(False, "--all", help="Cut out the whole video, not just what the plan shows")):
+    """Cut the speaker out for b-roll mode "behind": work/<id>/cutout.webm (plan, preview and render do this too)."""
+    from . import matte
+
+    vid = video_id_for(steps.find_raw(video)) if not (config.WORK / video).exists() else video
+    path = config.WORK / vid / "edl.json"
+    ranges = None
+    if path.exists():  # a hand-added "behind" clip needs the plan to name the file; set it without full validation
+        data = json.loads(path.read_text())
+        if any(b.get("mode") == "behind" for b in data.get("broll", [])) and not data.get("cutout"):
+            data["cutout"] = f"media/{vid}.cutout.webm"
+            path.write_text(json.dumps(data, indent=1))
+            print(f"• edl.json now names the cut-out ({data['cutout']})")
+        if data.get("cutout"):  # only the stretches the plan shows; without a plan (or with --all) cut it all out
+            ranges = None if all_ else matte.source_ranges(steps.load_edl(vid))
+    print(f"✓ {matte.make(vid, ranges=ranges)}")
+    if check:
+        print(f"✓ check the edges: {matte.contact_sheet(vid, ranges=ranges)}")
+
+
 @app.command("graphic-check")
 def graphic_check(video: str, index: int, times: Optional[list[float]] = typer.Option(None, "--time")):
     """Handoff mode: sandbox-check, typecheck and render stills of Claude Code's custom graphic #index."""

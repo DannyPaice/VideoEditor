@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Camera } from "../edl.types";
-import { cameraAt, cameraStyle, chunkWords, clampView, currentWord, driftScale, segmentFrames, windowSize } from "./motion";
+import {
+  cameraAt, cameraStyle, chunkWords, clampView, cutoutRanges, currentWord, driftScale, isBehind, segmentFrames,
+  windowSize,
+} from "./motion";
 
 const words = (text: string) => text.split(" ").map((t, i) => ({ text: t, start: i * 0.3, end: i * 0.3 + 0.25 }));
 const texts = (chunks: { text: string }[][]) => chunks.map((c) => c.map((w) => w.text).join(" "));
@@ -77,5 +80,33 @@ describe("screen-recording camera", () => {
     expect(style.transform).toBe("translate(-25%, -60%)");
     const tall = cameraStyle({ x: 0.5, y: 0.5, zoom: 2 }, { width: 1000, height: 2000, aspect: 1.75, keys: [{ t: 0, x: 0.5, y: 0.5 }] });
     expect(tall.width).toBe("200%"); // tall recording in a wide box: fit by width
+  });
+});
+
+describe("cut-out ranges", () => {
+  // Two segments of 4 s and 1 s taken from 0-4 and 5-6 of the source, at 30 fps: output frames 0-120 and 120-150.
+  const ranges = segmentFrames([{ src_start: 0, src_end: 4 }, { src_start: 5, src_end: 6 }], 30);
+
+  it("plays the cut-out from the matching source frame", () => {
+    expect(cutoutRanges(ranges, [{ start: 1, end: 2 }], 30)).toEqual([{ from: 30, to: 60, trimBefore: 30 }]);
+  });
+  it("splits a clip that spans a cut, and jumps the source across the gap", () => {
+    // 3.5-4.5 s: 0.5 s of the first segment (source 3.5-4) and 0.5 s of the second (source 5-5.5)
+    expect(cutoutRanges(ranges, [{ start: 3.5, end: 4.5 }], 30))
+      .toEqual([{ from: 105, to: 120, trimBefore: 105 }, { from: 120, to: 135, trimBefore: 150 }]);
+  });
+  it("starts after the cold open when the speech does", () => {
+    const later = segmentFrames([{ src_start: 2, src_end: 6 }], 30, 1.2); // speech starts at output 1.2 s
+    expect(cutoutRanges(later, [{ start: 2.2, end: 3.2 }], 30)).toEqual([{ from: 66, to: 96, trimBefore: 90 }]);
+  });
+  it("is empty without clips, outside the speech, and sorted by time", () => {
+    expect(cutoutRanges(ranges, [], 30)).toEqual([]);
+    expect(cutoutRanges(ranges, [{ start: 20, end: 21 }], 30)).toEqual([]);
+    const two = cutoutRanges(ranges, [{ start: 3, end: 3.5 }, { start: 1, end: 1.5 }], 30);
+    expect(two.map((r) => r.from)).toEqual([30, 90]);
+  });
+  it("knows when a behind clip is on screen", () => {
+    const clips = [{ start: 2, end: 4 }];
+    expect([1.99, 2, 3.99, 4].map((t) => isBehind(clips, t))).toEqual([false, true, true, false]);
   });
 });

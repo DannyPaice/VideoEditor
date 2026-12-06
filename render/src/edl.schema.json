@@ -111,7 +111,8 @@
      "default": "full",
      "enum": [
       "full",
-      "split"
+      "split",
+      "behind"
      ],
      "title": "Mode",
      "type": "string"
@@ -1260,6 +1261,19 @@
     }
    ],
    "default": null
+  },
+  "cutout": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "The speaker with the background removed (transparent WebM), relative to render/public/; needed for any b-roll in mode 'behind'",
+   "title": "Cutout"
   }
  },
  "required": [

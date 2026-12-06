@@ -107,3 +107,32 @@ export const cameraStyle = (v: View, cam: Camera): CameraStyle => {
     transform: `translate(${-v.x * 100}%, ${-v.y * 100}%)`,
   };
 };
+
+// --- The speaker cut out in front of "behind" b-roll ----------------------------------------------------------
+
+export type CutoutRange = { from: number; to: number; trimBefore: number };
+
+/**
+ * Where the cut-out video plays: each "behind" clip crossed with each speaker segment it overlaps. Within one
+ * overlap the cut-out runs on from the right frame of the source, so a clip that spans a cut still lines up with
+ * the sound and the speaker's mouth. Frames are output frames, `trimBefore` is a frame of the cut-out/source file.
+ */
+export const cutoutRanges = (
+  segments: { from: number; to: number; seg: { src_start: number } }[],
+  clips: { start: number; end: number }[],
+  fps: number,
+): CutoutRange[] => {
+  const out: CutoutRange[] = [];
+  for (const c of clips) {
+    const c0 = Math.round(c.start * fps), c1 = Math.round(c.end * fps);
+    for (const r of segments) {
+      const from = Math.max(r.from, c0), to = Math.min(r.to, c1);
+      if (to > from) out.push({ from, to, trimBefore: Math.round(r.seg.src_start * fps) + (from - r.from) });
+    }
+  }
+  return out.sort((a, b) => a.from - b.from);
+};
+
+/** True while a "behind" clip is on screen at output time `t` (seconds). */
+export const isBehind = (clips: { start: number; end: number }[], t: number) =>
+  clips.some((c) => t >= c.start && t < c.end);

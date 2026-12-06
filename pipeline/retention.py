@@ -53,7 +53,7 @@ def fill_static(edl: EDL, change_times, max_static: float, scale: float) -> list
     if max_static <= 0:
         return []
     cuts = cut_points(edl.segments)
-    hidden = [(b.start, b.end) for b in edl.broll if b.mode == "full"]
+    hidden = [(b.start, b.end) for b in edl.broll if b.mode in ("full", "behind")]  # clips that hide the speaker (behind: only a cut-out stays)
     added: list[Zoom] = []
     while True:
         points = sorted({0.0, edl.duration, *change_times(edl)})
