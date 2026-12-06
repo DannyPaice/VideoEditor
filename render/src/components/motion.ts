@@ -97,7 +97,8 @@ export const cameraAt = (cam: Camera, t: number): View => {
  * Percentages in `transform` are of the element itself, which is what makes this work for any box size.
  */
 export type CameraStyle = {
-  position: "absolute"; left: string; top: string; aspectRatio: string; transform: string; width?: string; height?: string;
+  position: "absolute"; left: string | number; top: string | number; aspectRatio: string; transform: string;
+  width?: string; height?: string;
 };
 export const cameraStyle = (v: View, cam: Camera): CameraStyle => {
   const S = cam.width / cam.height;
@@ -108,31 +109,19 @@ export const cameraStyle = (v: View, cam: Camera): CameraStyle => {
   };
 };
 
-// --- The speaker cut out in front of "behind" b-roll ----------------------------------------------------------
-
-export type CutoutRange = { from: number; to: number; trimBefore: number };
-
 /**
- * Where the cut-out video plays: each "behind" clip crossed with each speaker segment it overlaps. Within one
- * overlap the cut-out runs on from the right frame of the source, so a clip that spans a cut still lines up with
- * the sound and the speaker's mouth. Frames are output frames, `trimBefore` is a frame of the cut-out/source file.
+ * Like `cameraStyle`, but in pixels for a view box that isn't the element's container: the box is `box.w` x `box.h`
+ * with its top-left at the container's top-left, and the recording is drawn at the scale that fits it while
+ * continuing past the box's edges. This is how a screen recording behind the speaker keeps going down the whole
+ * frame at the same scale as the strip above their head that the camera was planned for.
  */
-export const cutoutRanges = (
-  segments: { from: number; to: number; seg: { src_start: number } }[],
-  clips: { start: number; end: number }[],
-  fps: number,
-): CutoutRange[] => {
-  const out: CutoutRange[] = [];
-  for (const c of clips) {
-    const c0 = Math.round(c.start * fps), c1 = Math.round(c.end * fps);
-    for (const r of segments) {
-      const from = Math.max(r.from, c0), to = Math.min(r.to, c1);
-      if (to > from) out.push({ from, to, trimBefore: Math.round(r.seg.src_start * fps) + (from - r.from) });
-    }
-  }
-  return out.sort((a, b) => a.from - b.from);
+export const cameraStyleAt = (v: View, cam: Camera, box: { w: number; h: number }): CameraStyle => {
+  const S = cam.width / cam.height;
+  const h = S > cam.aspect ? v.zoom * box.h : (v.zoom * box.w) / S;
+  const w = h * S;
+  return {
+    position: "absolute", left: box.w / 2, top: box.h / 2,
+    aspectRatio: `${S}`, width: `${w}px`, height: `${h}px`,
+    transform: `translate(${-v.x * 100}%, ${-v.y * 100}%)`,
+  };
 };
-
-/** True while a "behind" clip is on screen at output time `t` (seconds). */
-export const isBehind = (clips: { start: number; end: number }[], t: number) =>
-  clips.some((c) => t >= c.start && t < c.end);

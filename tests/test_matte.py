@@ -1,11 +1,13 @@
 import shutil
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from pipeline import config, matte, planner
 from pipeline.edl import EDL, BRoll, Segment, Word
+from pipeline.ingest import probe
 from pipeline.library import Asset
 
 # --- the mask clean-up ------------------------------------------------------------------------------------------
@@ -71,30 +73,188 @@ def test_apple_vision_segmentation_runs_and_returns_a_frame_sized_mask():
     assert mask.shape == (480, 270) and mask.dtype == np.float32 and 0.0 <= mask.min() and mask.max() <= 1.0
 
 
+# --- which frames, and what the plain render is ---------------------------------------------------------------
+
+
+def make_edl(clips, segments=None, cold=None, duration=20.0, fps=30):
+    from pipeline.edl import ColdOpen
+    segments = segments or [Segment(src_start=0, src_end=duration - (cold or 0))]
+    return EDL(video_id="v", source="media/v.mp4", format="notebook-v3", fps=fps, width=64, height=96, duration=duration,
+               segments=segments, words=[Word(text="hi", start=0.0, end=0.3)], hook="a hook", music=None,
+               broll=[BRoll(asset="broll/a.mov", start=a, end=b, mode=m) for a, b, m in clips],
+               cutout="media/v.cutout.webm" if any(m == "behind" for *_, m in clips) else None,
+               cold_open=ColdOpen(asset="broll/a.mov", duration=cold) if cold else None)
+
+
+def test_frames_are_the_behind_clips_in_output_time_and_close_ones_are_joined():
+    edl = make_edl([(2, 4, "behind"), (4.5, 6, "behind"), (12, 14, "behind"), (8, 9, "full")])
+    assert matte.behind_ranges(edl) == [(60, 180), (360, 420)]  # 2-6 s joined (gap 0.5 s), 12-14 s apart, "full" ignored
+    assert matte.behind_ranges(make_edl([(2, 4, "full")])) == []
+
+
+def test_the_plain_render_is_only_the_speaker_on_the_same_timeline():
+    edl = make_edl([(5, 8, "behind")], segments=[Segment(src_start=1, src_end=9, zoom=1.12)], cold=1.2, duration=9.2)
+    plain = matte.plain_edl(edl)
+    assert plain.format == "notebook-v1" and plain.duration == edl.duration and plain.cold_open.duration == 1.2
+    assert plain.segments[0].src_start == 1 and plain.segments[0].zoom == 1.0
+    assert plain.broll == [] and plain.words == [] and plain.cutout is None and plain.hook == ""
+    assert edl.broll and edl.words and edl.cutout  # the plan itself is untouched
+
+
 # --- a real green screen ----------------------------------------------------------------------------------------
 
 
-def green_screen_clip(path):
-    """1 s of a green backdrop with a red square in the middle."""
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x00ff00:s=320x240:d=1:r=10",
-                    "-vf", "drawbox=x=110:y=70:w=100:h=100:color=red:t=fill", "-pix_fmt", "yuv420p", str(path)],
-                   check=True, capture_output=True)
-
-
-def test_chromakey_removes_the_green_and_keeps_the_subject(tmp_path):
+def test_green_screen_is_keyed_out_and_the_subject_kept():
     pytest.importorskip("cv2")
+    img = np.zeros((100, 100, 3), np.uint8)
+    img[:] = (0, 255, 0)  # a pure green backdrop (BGR)
+    img[30:70, 30:70] = (70, 130, 200)  # skin-ish subject
+    img[30:70, 70:75] = (60, 215, 90)  # green spilling onto the subject's edge
+    cleaned, alpha = matte.key_green(img)
+    assert alpha[5, 5] == 0.0 and alpha[50, 50] == 1.0
+    assert alpha[50, 72] < 1.0 or cleaned[50, 72, 1] < 215  # spill is either keyed or reduced
+    assert cleaned[50, 50].tolist() == [70, 130, 200]  # the subject's own colours are untouched
+
+
+def test_despill_only_touches_pixels_with_extra_green():
+    pytest.importorskip("cv2")
+    img = np.full((8, 8, 3), (80, 120, 160), np.uint8)  # no green excess: red above green
+    cleaned, _ = matte.key_green(img)
+    assert (cleaned == img).all()
+
+
+# --- the file itself: colours, transparency and timeline survive the encode ---------------------------------------
+
+
+def fake_remotion(monkeypatch, colour=(40, 120, 220)):
+    """Stand in for Remotion: a flat colour frame per requested output frame, as PNGs. Records what was asked."""
     import cv2
+    asked = []
+
+    def render(edl, frames, out_dir, props, log=print):
+        asked.append(frames)
+        out_dir.mkdir(parents=True)
+        paths = []
+        for n in range(frames[1] - frames[0]):
+            img = np.full((edl.height, edl.width, 3), colour, np.uint8)
+            path = out_dir / f"element-{n:04d}.png"
+            cv2.imwrite(str(path), img)
+            paths.append(path)
+        return paths
+
+    monkeypatch.setattr(matte, "render_speaker", render)
+    return asked
+
+
+class LeftHalf:
+    """Pretends the person fills the left half of the frame."""
+
+    def __init__(self, quality):
+        pass
+
+    def mask(self, frame):
+        m = np.zeros(frame.shape[:2], np.float32)
+        m[:, : frame.shape[1] // 2] = 1.0
+        return m
+
+
+def decoded(webm, t):
+    import cv2
+    png = subprocess.run(["ffmpeg", "-v", "error", "-c:v", "libvpx-vp9", "-ss", f"{t:.3f}", "-i", str(webm), "-frames:v", "1",
+                          "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, check=True).stdout
+    return cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_UNCHANGED)
+
+
+def frame_alphas(webm):
+    """The largest alpha in every frame of the file, in order (decoded frame by frame, no seeking)."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-c:v", "libvpx-vp9", "-i", str(webm), "-f", "rawvideo", "-pix_fmt", "bgra",
+                          "-"], capture_output=True, check=True).stdout
+    size = 64 * 96 * 4
+    return [int(np.frombuffer(raw[i * size:(i + 1) * size], np.uint8).reshape(96, 64, 4)[..., 3].max())
+            for i in range(len(raw) // size)]
+
+
+def test_the_cutout_keeps_remotions_colours_is_transparent_elsewhere_and_lines_up_with_the_video(tmp_path, monkeypatch):
+    pytest.importorskip("cv2")
     if not shutil.which("ffmpeg"):
         pytest.skip("needs ffmpeg")
-    src, out = tmp_path / "in.mp4", tmp_path / "out.webm"
-    green_screen_clip(src)
-    matte._cut_with_chromakey(src, out, {})
-    png = subprocess.run(["ffmpeg", "-v", "error", "-c:v", "libvpx-vp9", "-i", str(out), "-frames:v", "1", "-f",
-                          "image2pipe", "-c:v", "png", "-"], capture_output=True, check=True).stdout
-    img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_UNCHANGED)
-    assert img.shape[2] == 4
-    assert img[120, 160, 3] > 240  # inside the red square: opaque
-    assert img[10, 10, 3] < 15  # the green backdrop: transparent
+    colour = (40, 120, 220)  # BGR: an orange
+    asked = fake_remotion(monkeypatch, colour)
+    monkeypatch.setattr(matte, "Segmenter", LeftHalf)
+    edl = make_edl([(1.0, 2.0, "behind")], duration=3.0, fps=10)
+    out = tmp_path / "cut.webm"
+    matte._cut(edl, out, {"method": "vision", "edge": {"steady": 0, "feather_px": 0, "fill_holes": 0}}, lambda *_: None)
+    assert asked == [(10, 20)]  # only the clip's frames were drawn
+    before, inside, after = decoded(out, 0.5), decoded(out, 1.5), decoded(out, 2.5)
+    assert before[..., 3].max() < 10 and after[..., 3].max() < 10  # transparent outside the clip: frame n is frame n
+    # ... to the frame: at 10 fps the clip is frames 10-19 of 30, nothing before or after
+    assert [int(a > 128) for a in frame_alphas(out)] == [0] * 10 + [1] * 10 + [0] * 10
+    h, w = inside.shape[:2]
+    assert inside[h // 2, w // 4, 3] > 245 and inside[h // 2, 3 * w // 4, 3] < 10  # the person, and not the rest
+    assert np.abs(inside[h // 2, w // 4, :3].astype(int) - colour).max() <= 4  # Remotion's colour came through intact
+
+
+def test_the_file_is_tagged_as_plain_sdr_so_remotion_keeps_its_alpha(tmp_path, monkeypatch):
+    """Measured: any HDR transfer tag (HLG) makes Remotion tone-map the file and drop the transparency."""
+    pytest.importorskip("cv2")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    fake_remotion(monkeypatch)
+    monkeypatch.setattr(matte, "Segmenter", LeftHalf)
+    out = tmp_path / "cut.webm"
+    matte._cut(make_edl([(1.0, 2.0, "behind")], duration=3.0, fps=10), out, {"edge": {}}, lambda *_: None)
+    stream = next(s for s in probe(out)["streams"] if s["codec_type"] == "video")
+    # (plain BT.709 is the default, so the container may leave the transfer and primaries out; what must never appear
+    # is an HDR one)
+    assert stream.get("color_transfer") in (None, "unknown", "bt709")
+    assert stream.get("color_primaries") in (None, "unknown", "bt709")
+    assert stream["color_space"] == "bt709" and stream["color_range"] == "tv"
+    assert stream["pix_fmt"] == "yuv420p" and stream["tags"]["alpha_mode"] == "1"  # alpha rides alongside as VP9 side data
+
+
+def test_the_whole_video_length_is_written(tmp_path, monkeypatch):
+    pytest.importorskip("cv2")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    fake_remotion(monkeypatch)
+    monkeypatch.setattr(matte, "Segmenter", LeftHalf)
+    out = tmp_path / "cut.webm"
+    matte._cut(make_edl([(1.0, 2.0, "behind")], duration=3.0, fps=10), out, {"edge": {}}, lambda *_: None)
+    assert abs(float(probe(out)["format"]["duration"]) - 3.0) < 0.15
+
+
+def test_a_green_screen_cutout_goes_through_the_same_path(tmp_path, monkeypatch):
+    pytest.importorskip("cv2")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    import cv2
+
+    def render(edl, frames, out_dir, props, log=print):
+        out_dir.mkdir(parents=True)
+        img = np.zeros((edl.height, edl.width, 3), np.uint8)
+        img[:] = (0, 255, 0)
+        img[30:70, 20:44] = (70, 130, 200)
+        path = out_dir / "element-0000.png"
+        cv2.imwrite(str(path), img)
+        return [path] * (frames[1] - frames[0])
+
+    monkeypatch.setattr(matte, "render_speaker", render)
+    out = tmp_path / "cut.webm"
+    matte._cut(make_edl([(0.5, 1.0, "behind")], duration=2.0, fps=10), out, {"method": "chromakey"}, lambda *_: None)
+    frame = decoded(out, 0.7)
+    assert frame[50, 30, 3] > 245 and frame[5, 5, 3] < 10
+
+
+def test_remotion_drawing_the_wrong_number_of_frames_is_an_error(tmp_path, monkeypatch):
+    def fake_run(cmd, **kw):
+        out = Path(cmd[cmd.index("Reel") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        for n in range(2):
+            (out / f"element-{n}.png").write_bytes(b"x")
+
+    monkeypatch.setattr(matte.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="expected 5"):
+        matte.render_speaker(make_edl([]), (0, 5), tmp_path / "r", tmp_path / "p.json")
 
 
 # --- caching ---------------------------------------------------------------------------------------------------
@@ -104,46 +264,72 @@ def test_chromakey_removes_the_green_and_keeps_the_subject(tmp_path):
 def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "WORK", tmp_path / "work")
     monkeypatch.setattr(matte, "publish_to_render", lambda src, rel: rel)
-    (tmp_path / "work" / "vid").mkdir(parents=True)
-    master = tmp_path / "work" / "vid" / "master.mp4"
-    master.write_bytes(b"x")
-    return master
-
-
-def test_the_cutout_is_made_once_per_master_and_settings(sandbox, monkeypatch):
+    (tmp_path / "work" / "v").mkdir(parents=True)
+    (tmp_path / "work" / "v" / "master.mp4").write_bytes(b"x")
     calls = []
 
-    def fake(master, out, c, log=print, ranges=None):
+    def fake(edl, out, c, log=print):
         calls.append(1)
         out.write_bytes(b"webm")
 
-    monkeypatch.setattr(matte, "_cut_with_vision", fake)
-    quiet = lambda *_: None  # noqa: E731
-    assert matte.make("vid", sandbox, quiet) == "media/vid.cutout.webm"
-    matte.make("vid", sandbox, quiet)
-    assert len(calls) == 1
+    monkeypatch.setattr(matte, "_cut", fake)
+    return calls
+
+
+def test_the_cutout_is_made_once_per_plan_and_settings(sandbox, monkeypatch):
+    edl = make_edl([(2, 4, "behind")])
+    assert matte.make("v", edl, lambda *_: None) == "media/v.cutout.webm"
+    matte.make("v", edl, lambda *_: None)
+    assert len(sandbox) == 1
+    matte.make("v", make_edl([(2, 4.5, "behind")]), lambda *_: None)  # the clip was lengthened by hand
+    assert len(sandbox) == 2
     cfg = config.load()
     monkeypatch.setattr(config, "load", lambda: {**cfg, "cutout": {**cfg["cutout"], "edge": {"feather_px": 9}}})
-    matte.make("vid", sandbox, quiet)  # edge settings changed: the old cut-out no longer matches
-    assert len(calls) == 2
+    matte.make("v", make_edl([(2, 4.5, "behind")]), lambda *_: None)  # edge settings changed
+    assert len(sandbox) == 3
 
 
-def test_a_failed_cut_leaves_no_half_written_file(sandbox, monkeypatch):
-    def boom(master, out, c, log=print, ranges=None):
+def test_a_moved_cut_in_the_speech_makes_a_new_cutout(sandbox):
+    a = make_edl([(2, 4, "behind")], segments=[Segment(src_start=0, src_end=20)])
+    b = make_edl([(2, 4, "behind")], segments=[Segment(src_start=0.5, src_end=20)])
+    matte.make("v", a, lambda *_: None)
+    matte.make("v", b, lambda *_: None)
+    assert len(sandbox) == 2
+
+
+def test_a_new_version_of_the_method_does_not_reuse_an_old_cutout(sandbox, monkeypatch):
+    edl = make_edl([(2, 4, "behind")])
+    matte.make("v", edl, lambda *_: None)
+    monkeypatch.setattr(matte, "VERSION", matte.VERSION + 1)
+    matte.make("v", edl, lambda *_: None)
+    assert len(sandbox) == 2
+
+
+def test_a_failed_cut_leaves_no_half_written_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "WORK", tmp_path / "work")
+    (tmp_path / "work" / "v").mkdir(parents=True)
+    (tmp_path / "work" / "v" / "master.mp4").write_bytes(b"x")
+
+    def boom(edl, out, c, log=print):
         out.write_bytes(b"half")
         raise RuntimeError("ffmpeg died")
 
-    monkeypatch.setattr(matte, "_cut_with_vision", boom)
+    monkeypatch.setattr(matte, "_cut", boom)
     with pytest.raises(RuntimeError):
-        matte.make("vid", sandbox, lambda *_: None)
-    assert not list(sandbox.parent.glob("cutout*"))
+        matte.make("v", make_edl([(2, 4, "behind")]), lambda *_: None)
+    assert not list((tmp_path / "work" / "v").glob("cutout*"))
 
 
 def test_an_unknown_method_is_rejected(sandbox, monkeypatch):
     cfg = config.load()
     monkeypatch.setattr(config, "load", lambda: {**cfg, "cutout": {"method": "magic"}})
     with pytest.raises(ValueError, match="method"):
-        matte.make("vid", sandbox)
+        matte.make("v", make_edl([(2, 4, "behind")]))
+
+
+def test_check_sheet_samples_stay_inside_the_frames_that_have_a_cutout():
+    times = matte.sample_times([(300, 330), (600, 660)], 30, 5)
+    assert len(times) == 5 and all(10 <= t < 11 or 20 <= t < 22 for t in times)
 
 
 # --- what the planner and the EDL do with "behind" ---------------------------------------------------------------
@@ -215,86 +401,6 @@ def test_a_zoom_never_lands_under_a_behind_clip(monkeypatch):
                           zooms=[planner.ZoomPick(from_word=3, to_word=6, scale=1.15)])
     edl = planner.to_edl("vid", "media/vid.mp4", [Segment(src_start=0, src_end=16.0)], words(), d, fmt="notebook-v3")
     assert edl.broll[0].mode == "behind" and edl.zooms == []
-
-
-# --- only cutting out what is shown ----------------------------------------------------------------------------
-
-
-def make_edl(segments, clips, cold=None):
-    from pipeline.edl import ColdOpen
-    dur = round(sum(s.src_end - s.src_start for s in segments) + (cold or 0), 3)
-    return EDL(video_id="v", source="media/v.mp4", format="notebook-v3", fps=30, width=1080, height=1920,
-               duration=dur, segments=segments, words=[], cutout="media/v.cutout.webm",
-               broll=[BRoll(asset="broll/a.mov", start=a, end=b, mode="behind") for a, b in clips],
-               cold_open=ColdOpen(asset="broll/a.mov", duration=cold) if cold else None)
-
-
-def test_source_ranges_follow_the_kept_segments():
-    # Output 0-4 is source 1-5; output 4-6 is source 8-10. A clip over output 3-5 spans the cut.
-    edl = make_edl([Segment(src_start=1, src_end=5), Segment(src_start=8, src_end=10)], [(3, 5)])
-    assert matte.source_ranges(edl, pad=0) == [(4.0, 5.0), (8.0, 9.0)]
-    assert matte.source_ranges(edl, pad=0.5) == [(3.5, 5.5), (7.5, 9.5)]
-
-
-def test_source_ranges_start_after_the_cold_open_and_merge_neighbours():
-    edl = make_edl([Segment(src_start=2, src_end=12)], [(2, 4), (4.2, 6)], cold=1.0)
-    assert matte.source_ranges(edl, pad=0.15) == [(2.85, 7.15)]  # output 2-6 is source 3-7; the gap is under the padding
-
-
-def test_no_behind_clips_means_no_ranges():
-    edl = make_edl([Segment(src_start=0, src_end=5)], [])
-    assert matte.source_ranges(edl) == []
-
-
-def test_samples_for_the_check_sheet_stay_inside_the_ranges():
-    times = matte.sample_times(100.0, 4, [(10.0, 12.0), (50.0, 54.0)])
-    assert len(times) == 4 and all(10 <= t < 12 or 50 <= t < 54 for t in times)
-    assert matte.sample_times(10.0, 2) == [2.5, 7.5]
-
-
-def test_frames_outside_the_ranges_are_transparent_and_are_not_segmented(tmp_path, monkeypatch):
-    pytest.importorskip("cv2")
-    import cv2
-    if not shutil.which("ffmpeg"):
-        pytest.skip("needs ffmpeg")
-    src, out = tmp_path / "in.mp4", tmp_path / "out.webm"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x96:d=3:r=10", "-pix_fmt",
-                    "yuv420p", str(src)], check=True, capture_output=True)
-    segmented = []
-
-    class Everything:
-        def __init__(self, quality):
-            pass
-
-        def mask(self, frame):
-            segmented.append(1)
-            return np.ones(frame.shape[:2], np.float32)
-
-    monkeypatch.setattr(matte, "Segmenter", Everything)
-    matte._cut_with_vision(src, out, {"edge": {"steady": 0, "feather_px": 0, "fill_holes": 0}}, lambda *_: None,
-                           ranges=[(1.0, 2.0)])
-    assert len(segmented) == 10  # one second of a 10 fps clip, not three
-    alpha = []
-    for t in (0.5, 1.5, 2.5):
-        png = subprocess.run(["ffmpeg", "-v", "error", "-c:v", "libvpx-vp9", "-ss", str(t), "-i", str(out), "-frames:v",
-                              "1", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, check=True).stdout
-        alpha.append(int(cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_UNCHANGED)[48, 32, 3]))
-    assert alpha[0] < 10 and alpha[1] > 245 and alpha[2] < 10
-
-
-def test_different_ranges_are_a_different_cutout(sandbox, monkeypatch):
-    calls = []
-
-    def fake(master, out, c, log=print, ranges=None):
-        calls.append(ranges)
-        out.write_bytes(b"webm")
-
-    monkeypatch.setattr(matte, "_cut_with_vision", fake)
-    quiet = lambda *_: None  # noqa: E731
-    matte.make("vid", sandbox, quiet, ranges=[(1.0, 2.0)])
-    matte.make("vid", sandbox, quiet, ranges=[(1.0, 2.0)])
-    matte.make("vid", sandbox, quiet, ranges=[(1.0, 3.0)])
-    assert calls == [[(1.0, 2.0)], [(1.0, 3.0)]]
 
 
 # --- a screen recording behind the speaker is planned for the strip above their head --------------------------------

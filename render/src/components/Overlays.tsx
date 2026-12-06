@@ -4,7 +4,7 @@ import {
   useCurrentFrame, useVideoConfig,
 } from "remotion";
 import type { BRoll, Camera, Music, PopUp, SoundEffect } from "../edl.types";
-import { cameraAt, cameraStyle } from "./motion";
+import { cameraAt, cameraStyle, cameraStyleAt } from "./motion";
 import type { Theme } from "../formats/clean-bold-v1/theme";
 import { LogoTile, stripMarks } from "./notebook/hand";
 import { cardBox } from "../graphics/primitives";
@@ -64,13 +64,21 @@ const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }
     );
   }
   if (b.mode === "behind" && b.camera && width / b.camera.aspect < height - 1) {
-    // A screen recording behind the speaker: shown in the strip above their head (its height comes from the camera's
-    // aspect, which the planner set for exactly this), dark below where the cut-out speaker stands.
+    // A screen recording behind the speaker. The speaker covers the lower part of the frame, so the camera is planned
+    // for the strip above their head (its height comes from the camera's aspect, which the planner set for exactly
+    // that): whatever it aims at is in view. The recording is drawn at that scale over the WHOLE frame, so it carries
+    // on behind the speaker with no edge; where the recording itself runs out, a soft copy of it (same tone, so the join disappears) fills the frame.
+    const view = cameraAt(b.camera, frame / fps);
+    const src = lib(b.asset), trim = Math.round((b.src_start ?? 0) * fps);
     return (
-      <AbsoluteFill style={{ opacity: Math.min(inP * 1.5, 1) * out, backgroundColor: "#0b0b0b" }}>
-        <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: width / b.camera.aspect, overflow: "hidden" }}>
-          {video}
-        </div>
+      <AbsoluteFill style={{ opacity: Math.min(inP * 1.5, 1) * out, backgroundColor: "#0b0b0b", overflow: "hidden" }}>
+        <AbsoluteFill style={{ filter: "blur(48px)", transform: "scale(1.25)" }}>
+          <OffthreadVideo muted src={src} trimBefore={trim} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </AbsoluteFill>
+        <AbsoluteFill style={{ overflow: "hidden" }}>
+          <OffthreadVideo muted src={src} trimBefore={trim}
+            style={{ ...cameraStyleAt(view, b.camera, { w: width, h: width / b.camera.aspect }), objectFit: "fill" }} />
+        </AbsoluteFill>
       </AbsoluteFill>
     );
   }
