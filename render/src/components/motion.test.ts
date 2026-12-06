@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Camera } from "../edl.types";
-import { cameraAt, cameraStyle, cameraStyleAt, chunkWords, clampView, currentWord, driftScale, segmentFrames, windowSize } from "./motion";
+import { cameraAt, cameraStyle, cameraStyleAt, chunkWords, clampView, currentWord, driftScale, panPlan, panProgress, segmentFrames, windowSize } from "./motion";
 
 const words = (text: string) => text.split(" ").map((t, i) => ({ text: t, start: i * 0.3, end: i * 0.3 + 0.25 }));
 const texts = (chunks: { text: string }[][]) => chunks.map((c) => c.map((w) => w.text).join(" "));
@@ -90,5 +90,45 @@ describe("screen-recording camera", () => {
     // so the part of the recording below the strip is drawn at the same size as the part inside it
     const full = cameraStyle({ x: 0.5, y: 0.5, zoom: 1.5 }, c);
     expect(parseFloat(style.width!) / 1080).toBeCloseTo(parseFloat(full.height!) / 100 * 845 * (3024 / 1964) / 1080, 6);
+  });
+});
+
+
+describe("pan between back-to-back b-roll", () => {
+  const pan = { seconds: 0.6, maxGap: 0.5 }; // 18 frames at 30 fps
+  const clips = (...c: [number, number, string?][]) => c.map(([start, end, mode]) => ({ start, end, mode: mode ?? "full" }));
+
+  it("does nothing without a pan setting (older formats)", () => {
+    expect(panPlan(clips([1, 3], [3, 5]), 30, undefined)).toEqual([
+      { panIn: false, outFrom: -1, extra: 0 }, { panIn: false, outFrom: -1, extra: 0 }]);
+  });
+  it("pans from a clip straight into the next one", () => {
+    const [a, b] = panPlan(clips([1, 3], [3, 5]), 30, pan);
+    expect(a).toEqual({ panIn: false, outFrom: 60, extra: 18 }); // leaves when the next one starts, 18 frames later
+    expect(b.panIn).toBe(true);
+  });
+  it("keeps the first clip up through a short gap, so the speaker never shows between them", () => {
+    const [a, b] = panPlan(clips([1, 3], [3.3, 5]), 30, pan);
+    expect(a).toEqual({ panIn: false, outFrom: 69, extra: 9 + 18 });
+    expect(b.panIn).toBe(true);
+  });
+  it("only applies clip to clip: a longer gap, a lone clip or a behind clip is left alone", () => {
+    const none = { panIn: false, outFrom: -1, extra: 0 };
+    expect(panPlan(clips([1, 3], [4, 5]), 30, pan)).toEqual([none, none]); // a 1 s gap is a real cut back to the speaker
+    expect(panPlan(clips([1, 3]), 30, pan)).toEqual([none]);
+    expect(panPlan(clips([1, 3, "behind"], [3, 5]), 30, pan)).toEqual([none, none]);
+    expect(panPlan(clips([1, 3], [3, 5, "behind"]), 30, pan)).toEqual([none, none]);
+  });
+  it("chains three clips, whatever order they are listed in", () => {
+    const [a, b, c] = panPlan(clips([5, 7], [1, 3], [3, 5]), 30, pan);
+    expect(b.outFrom).toBe(60); expect(c.panIn && c.outFrom === 60).toBe(true); expect(a.panIn).toBe(true);
+  });
+  it("moves smoothly and never faster than about two widths a second", () => {
+    const frames = 18;
+    const p = Array.from({ length: frames + 1 }, (_, f) => panProgress(f, 0, frames));
+    expect(p[0]).toBe(0); expect(p[frames]).toBe(1); expect(panProgress(-5, 0, frames)).toBe(0); expect(panProgress(99, 0, frames)).toBe(1);
+    const steps = p.slice(1).map((v, i) => v - p[i]);
+    expect(steps.every((d) => d > 0)).toBe(true); // never stalls or reverses mid-way
+    expect(Math.max(...steps) * 30).toBeLessThan(2.2); // widths per second at 30 fps
   });
 });

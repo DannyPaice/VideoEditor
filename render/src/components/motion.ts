@@ -30,6 +30,43 @@ export const driftScale = (
   return 1 + drift.amount * ((frame - r.from) / Math.max(1, r.to - r.from - 1));
 };
 
+// --- Pan between back-to-back b-roll clips (theme.broll.pan) ------------------------------------------------
+export type Pan = { seconds: number; maxGap: number };
+export type PanSlot = {
+  panIn: boolean; // this clip arrives by panning in from the right
+  outFrom: number; // frame (inside this clip's Sequence) where it starts leaving to the left, or -1 if it doesn't
+  extra: number; // frames to keep the clip on screen after its own end, so it can leave (and cover the gap)
+};
+
+/**
+ * Which b-roll clips pan into each other. Only clip -> clip: a clip followed by another within `maxGap` seconds.
+ * The first stays up through the gap, then both move left together over `seconds` (the speaker is never shown in
+ * between). "behind" clips are left out: the cut-out of the speaker is tied to their own frames.
+ */
+export const panPlan = (items: { start: number; end: number; mode?: string }[], fps: number, pan?: Pan): PanSlot[] => {
+  const slots: PanSlot[] = items.map(() => ({ panIn: false, outFrom: -1, extra: 0 }));
+  if (!pan) return slots;
+  const frames = Math.max(1, Math.round(pan.seconds * fps));
+  const order = items.map((_, i) => i).sort((x, y) => items[x].start - items[y].start);
+  order.forEach((i, n) => {
+    const j = order[n + 1]; // the clip that comes next in time
+    if (j === undefined) return;
+    const a = items[i], b = items[j];
+    if (a.mode === "behind" || b.mode === "behind" || b.start < a.end - 1e-6 || b.start - a.end > pan.maxGap + 1e-6) return;
+    const aStart = Math.round(a.start * fps), aEnd = Math.round(a.end * fps), bStart = Math.round(b.start * fps);
+    slots[j].panIn = true;
+    slots[i].outFrom = bStart - aStart;
+    slots[i].extra = bStart - aEnd + frames;
+  });
+  return slots;
+};
+
+/** How far through a pan we are (0-1): mostly steady speed, gentle at both ends, so text stays readable all the way. */
+export const panProgress = (frame: number, from: number, frames: number): number => {
+  const t = Math.min(1, Math.max(0, (frame - from) / Math.max(1, frames)));
+  return 0.5 * t + 0.5 * (t * t * (3 - 2 * t));
+};
+
 // Group words into short on-screen chunks: break on sentence punctuation, pauses, maxWords, or (when set)
 // before the chunk would run past maxChars.
 export const chunkWords = (words: Word[], maxWords: number, maxChars?: number): Word[][] => {

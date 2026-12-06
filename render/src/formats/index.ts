@@ -14,6 +14,8 @@ import { NotebookV2 } from "./notebook-v2/Reel";
 import { theme as notebookV2Theme } from "./notebook-v2/theme";
 import { NotebookV3 } from "./notebook-v3/Reel";
 import { theme as notebookV3Theme } from "./notebook-v3/theme";
+import { NotebookV4 } from "./notebook-v4/Reel";
+import { theme as notebookV4Theme } from "./notebook-v4/theme";
 import { RoadTo1kV1 } from "./road-to-1k-v1/Reel";
 import { theme as roadTo1kV1Theme } from "./road-to-1k-v1/theme";
 
@@ -25,6 +27,7 @@ export const formats: Record<string, React.FC<{ edl: EDL }>> = {
   "notebook-v1": NotebookV1,
   "notebook-v2": NotebookV2,
   "notebook-v3": NotebookV3,
+  "notebook-v4": NotebookV4,
   "landscape-v1": LandscapeV1,
   "landscape-cinematic-v1": LandscapeCinematicV1,
   "road-to-1k-v1": RoadTo1kV1,
@@ -37,6 +40,7 @@ export const themes: Record<string, Theme> = {
   "notebook-v1": notebookV1Theme,
   "notebook-v2": notebookV2Theme,
   "notebook-v3": notebookV3Theme,
+  "notebook-v4": notebookV4Theme,
   "landscape-v1": landscapeV1Theme,
   "landscape-cinematic-v1": landscapeCinematicV1Theme,
   "road-to-1k-v1": roadTo1kV1Theme,

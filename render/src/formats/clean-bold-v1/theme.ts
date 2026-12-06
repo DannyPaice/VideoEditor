@@ -84,7 +84,9 @@ export type Theme = typeof theme & {
   };
   codeCard?: CodeCardStyle; // code graphics size their card to the text, so the text can be larger
   focus?: FocusStyle; // graphics pick out whatever is being talked about
-  broll: typeof theme.broll & { cut?: boolean }; // b-roll appears and disappears instantly
+  // cut: b-roll appears and disappears instantly. pan: when one b-roll clip is followed by another (gap of at most
+  // maxGap seconds), the next one pans in from the right while the first leaves to the left, over `seconds`.
+  broll: typeof theme.broll & { cut?: boolean; pan?: { seconds: number; maxGap: number } };
   captions: typeof theme.captions & {
     behindTop?: number; // caption position (fraction of height) while a "behind" clip is on, clear of the smaller speaker
     shadow?: string; // CSS text-shadow; used instead of the outline when stroke is 0

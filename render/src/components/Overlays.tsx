@@ -4,7 +4,7 @@ import {
   useCurrentFrame, useVideoConfig,
 } from "remotion";
 import type { BRoll, Camera, Music, PopUp, SoundEffect } from "../edl.types";
-import { cameraAt, cameraStyle, cameraStyleAt } from "./motion";
+import { cameraAt, cameraStyle, cameraStyleAt, panPlan, panProgress, type PanSlot } from "./motion";
 import type { Theme } from "../formats/clean-bold-v1/theme";
 import { LogoTile, stripMarks } from "./notebook/hand";
 import { cardBox } from "../graphics/primitives";
@@ -91,15 +91,29 @@ const BRollClip: React.FC<{ b: BRoll; theme: Theme; len: number; index: number }
   return <AbsoluteFill style={{ opacity: Math.min(inP * 1.5, 1) * out, transform: `scale(${1.08 - 0.08 * inP})` }}>{video}</AbsoluteFill>;
 };
 
+// Slides a clip sideways while it pans in from the right and/or leaves to the left (theme.broll.pan; see panPlan).
+const PanMove: React.FC<{ slot: PanSlot; frames: number; children: React.ReactNode }> = ({ slot, frames, children }) => {
+  const frame = useCurrentFrame();
+  const { width } = useVideoConfig();
+  const x = (slot.panIn ? (1 - panProgress(frame, 0, frames)) * width : 0)
+    - (slot.outFrom >= 0 ? panProgress(frame, slot.outFrom, frames) * width : 0);
+  return <AbsoluteFill style={{ transform: x ? `translateX(${x}px)` : undefined }}>{children}</AbsoluteFill>;
+};
+
 export const BRollLayer: React.FC<{ items: BRoll[]; theme: Theme }> = ({ items, theme }) => {
   const { fps } = useVideoConfig();
+  const pan = theme.broll.pan;
+  const plan = panPlan(items, fps, pan);
+  const panFrames = pan ? Math.max(1, Math.round(pan.seconds * fps)) : 0;
   return (
     <>
       {items.map((b, i) => {
         const len = f(b.end, fps) - f(b.start, fps);
+        const clip = <BRollClip b={b} theme={theme} len={len} index={i} />;
+        const moves = plan[i].panIn || plan[i].outFrom >= 0;
         return (
-          <Sequence key={i} from={f(b.start, fps)} durationInFrames={len}>
-            <BRollClip b={b} theme={theme} len={len} index={i} />
+          <Sequence key={i} from={f(b.start, fps)} durationInFrames={len + plan[i].extra}>
+            {moves ? <PanMove slot={plan[i]} frames={panFrames}>{clip}</PanMove> : clip}
           </Sequence>
         );
       })}
