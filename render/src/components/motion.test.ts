@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chunkWords, currentWord, driftScale, segmentFrames } from "./motion";
+import type { Camera } from "../edl.types";
+import { cameraAt, cameraStyle, chunkWords, clampView, currentWord, driftScale, segmentFrames, windowSize } from "./motion";
 
 const words = (text: string) => text.split(" ").map((t, i) => ({ text: t, start: i * 0.3, end: i * 0.3 + 0.25 }));
 const texts = (chunks: { text: string }[][]) => chunks.map((c) => c.map((w) => w.text).join(" "));
@@ -36,5 +37,45 @@ describe("speaker motion", () => {
   it("stays still when the section has a punch-in, or the format has no drift", () => {
     expect(driftScale(60, 30, ranges, [{ start: 1, end: 2, scale: 1.1 }], drift)).toBe(1);
     expect(driftScale(60, 30, ranges, [])).toBe(1);
+  });
+});
+
+describe("screen-recording camera", () => {
+  // A 3024x1964 recording (S = 1.54) in a 9:16 box (B = 0.5625): the box shows a narrow slice of the width.
+  const S = 3024 / 1964, B = 9 / 16;
+  const cam = (keys: { t: number; x: number; y: number; zoom?: number }[], aspect = B) =>
+    ({ width: 3024, height: 1964, aspect, keys }) as Camera;
+
+  it("sizes the visible window from the two aspect ratios", () => {
+    const w = windowSize(S, B, 1);
+    expect(w.w).toBeCloseTo(0.3653, 3); // 0.5625 / 1.5397: a 9:16 slice of a wide screen
+    expect(w.h).toBe(1);
+    expect(windowSize(S, B, 2).h).toBeCloseTo(0.5, 6); // twice as close sees half the height
+    expect(windowSize(1.0, 1.75, 1)).toEqual({ w: 1, h: 1 / 1.75 }); // a square recording in a wide box crops its height
+  });
+
+  it("keeps the window inside the recording", () => {
+    expect(clampView({ x: 0, y: 0.9, zoom: 1 }, S, B)).toEqual({ x: windowSize(S, B, 1).w / 2, y: 0.5, zoom: 1 });
+    const z = clampView({ x: 1, y: 0, zoom: 2 }, S, B);
+    expect(z.x).toBeCloseTo(1 - windowSize(S, B, 2).w / 2, 6);
+    expect(z.y).toBeCloseTo(0.25, 6);
+    expect(clampView({ x: 0.2, y: 0.2, zoom: 1 }, 1.0, 1.0)).toEqual({ x: 0.5, y: 0.5, zoom: 1 }); // nothing to pan
+  });
+
+  it("interpolates between keys and holds at both ends", () => {
+    const c = cam([{ t: 1, x: 0.3, y: 0.5 }, { t: 3, x: 0.7, y: 0.5, zoom: 1.4 }]);
+    expect(cameraAt(c, 0)).toEqual(cameraAt(c, 1));
+    expect(cameraAt(c, 99)).toEqual(cameraAt(c, 3));
+    const mid = cameraAt(c, 2);
+    expect(mid.x).toBeCloseTo(0.5, 6);
+    expect(mid.zoom).toBeCloseTo(1.2, 6);
+  });
+
+  it("puts the view's centre at the box centre", () => {
+    const style = cameraStyle({ x: 0.25, y: 0.6, zoom: 1.5 }, cam([{ t: 0, x: 0.5, y: 0.5 }]));
+    expect(style.height).toBe("150%"); // wide recording in a tall box: fit by height
+    expect(style.transform).toBe("translate(-25%, -60%)");
+    const tall = cameraStyle({ x: 0.5, y: 0.5, zoom: 2 }, { width: 1000, height: 2000, aspect: 1.75, keys: [{ t: 0, x: 0.5, y: 0.5 }] });
+    expect(tall.width).toBe("200%"); // tall recording in a wide box: fit by width
   });
 });

@@ -1,12 +1,12 @@
 import React from "react";
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import type { BRoll, Word, Zoom1 } from "../edl.types";
+import type { BRoll, EDL, Word } from "../edl.types";
 import type { Theme } from "../formats/clean-bold-v1/theme";
 import { chunkWords, currentWord } from "./motion";
 
 export { chunkWords };
 
-export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; zooms?: Zoom1[] }> = ({
+export const Captions: React.FC<{ words: Word[]; theme: Theme; broll?: BRoll[]; zooms?: NonNullable<EDL["zooms"]> }> = ({
   words, theme, broll = [], zooms = [] }) => {
   const frame = useCurrentFrame();
   const { fps, height } = useVideoConfig();

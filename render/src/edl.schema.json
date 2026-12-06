@@ -115,6 +115,25 @@
      ],
      "title": "Mode",
      "type": "string"
+    },
+    "src_start": {
+     "default": 0.0,
+     "description": "Second of the asset's own video to start playing from (ignored for stills); lets a clip begin partway into a long recording",
+     "minimum": 0,
+     "title": "Src Start",
+     "type": "number"
+    },
+    "camera": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Camera"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Pan and zoom over a screen recording; null = a still crop"
     }
    },
    "required": [
@@ -180,6 +199,83 @@
     "ops"
    ],
    "title": "BstSpec",
+   "type": "object"
+  },
+  "Camera": {
+   "description": "A virtual camera over a screen recording: it pans and zooms to follow the cursor and what is being said.\n\nHand-editable. The renderer interpolates between keys, so a handful of them is enough.",
+   "properties": {
+    "width": {
+     "description": "Size of the recording in pixels (gives its aspect ratio)",
+     "exclusiveMinimum": 0,
+     "title": "Width",
+     "type": "integer"
+    },
+    "height": {
+     "exclusiveMinimum": 0,
+     "title": "Height",
+     "type": "integer"
+    },
+    "aspect": {
+     "description": "Width / height of the box the keys were planned for; used to keep the view inside the recording",
+     "exclusiveMinimum": 0,
+     "title": "Aspect",
+     "type": "number"
+    },
+    "keys": {
+     "items": {
+      "$ref": "#/$defs/CameraKey"
+     },
+     "minItems": 1,
+     "title": "Keys",
+     "type": "array"
+    }
+   },
+   "required": [
+    "width",
+    "height",
+    "aspect",
+    "keys"
+   ],
+   "title": "Camera",
+   "type": "object"
+  },
+  "CameraKey": {
+   "properties": {
+    "t": {
+     "description": "Seconds from the start of the b-roll slot (not the output timeline)",
+     "minimum": 0,
+     "title": "T",
+     "type": "number"
+    },
+    "x": {
+     "description": "Centre of the view across the recording, 0 = left edge, 1 = right edge",
+     "maximum": 1,
+     "minimum": 0,
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "description": "Centre of the view down the recording, 0 = top edge, 1 = bottom edge",
+     "maximum": 1,
+     "minimum": 0,
+     "title": "Y",
+     "type": "number"
+    },
+    "zoom": {
+     "default": 1.0,
+     "description": "1 = the recording fills the box (cover); 2 = twice as close",
+     "maximum": 4.0,
+     "minimum": 1.0,
+     "title": "Zoom",
+     "type": "number"
+    }
+   },
+   "required": [
+    "t",
+    "x",
+    "y"
+   ],
+   "title": "CameraKey",
    "type": "object"
   },
   "Chip": {

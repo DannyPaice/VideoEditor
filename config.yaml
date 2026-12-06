@@ -40,6 +40,14 @@ deadspace:
   filler_words: [um, uh, erm, ah, hmm, uhh, umm]
   drop_repeated_words: true # "the the" -> "the"
 
+moments: # long clips (screen recordings) are split into labelled moments the planner can pick by number
+  enabled: true
+  min_seconds: 12 # shorter clips are used whole
+  min_moment_s: 2 # a screen change this soon after the last one doesn't start a new moment
+  max_moments: 40 # about; a screen that never changes is still cut into several
+  scene_threshold: 0.1 # how much of the picture must change (0-1) to count as the screen changing
+  text_chars: 220 # on-screen text kept per moment (read by Apple Vision; saved in library/moments.json, not the index)
+
 review:
   auto: true # after every `reel preview`, build a review pack and ask Claude Code to review it (suggestions only)
   briefs_auto: true # review briefs you've marked with `reel film <id>` when they're new or changed
@@ -52,6 +60,15 @@ edit:
   formats: # per-format overrides of the settings above
     road-to-1k-v1: { max_static_s: 0 } # the pilot has no punch-ins
   cold_open_s: 1.2 # silent clip of the result before the first word, when the brief names one (0 = off)
+  camera: # screen recordings get a virtual camera that follows the cursor and what is being said
+    enabled: true
+    max_zoom: 2.2
+    focus_width: 0.5 # when focusing, show about this fraction of the recording's width
+    settle_s: 0.6 # a cursor this still for this long counts as "looking at something": zoom in
+    response_s: 0.8 # how lazily the camera follows (bigger = slower, smoother)
+    dead_zone: 0.18 # the cursor can wander this fraction of the view before the camera moves
+    split_aspect: 1.75 # width / height of the split card above the speaker (v3 formats)
+    max_targets: 3 # spoken words per clip the camera jumps to when they're written on screen
   jumps: # splices already in the raw footage (from pausing or trimming while filming)
     enabled: true
     edge_s: 0.5 # this close to a cut, a jump is trimmed off (only if that removes silence); otherwise it becomes a cut

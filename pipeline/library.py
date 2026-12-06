@@ -8,10 +8,11 @@ import re
 import subprocess
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import claude, config
+from . import claude, config, moments
 from .ingest import display_size, probe, publish_to_render
+from .moments import Moment
 
 KINDS = {
     "broll": {".mp4", ".mov", ".m4v", ".webm", ".png", ".jpg", ".jpeg", ".webp"},
@@ -36,6 +37,8 @@ class Asset(BaseModel):
     origin: str = ""  # URL or generation prompt
     width: int = 0  # as displayed; 0 for audio
     height: int = 0
+    # Long clips only: what happens when. Kept in library/moments.json, not in the tracked index (it holds screen text).
+    moments: list[Moment] = Field(default_factory=list, exclude=True)
 
     @property
     def shape(self) -> str:
@@ -79,7 +82,9 @@ def _vision_tags(path: Path, duration: float) -> _VisionTags | None:
 def load_index() -> list[Asset]:
     if not INDEX.exists():
         return []
-    return [Asset(**a) for a in json.loads(INDEX.read_text())]
+    assets = [Asset(**a) for a in json.loads(INDEX.read_text())]
+    moments.attach(assets)
+    return assets
 
 
 def build_index(use_vision: bool = True) -> list[Asset]:
@@ -114,6 +119,8 @@ def build_index(use_vision: bool = True) -> list[Asset]:
                 size = display_size(f)
                 if size:
                     assets[-1].width, assets[-1].height = size
+            if kind == "broll" and moments.eligible(f, assets[-1].duration):
+                assets[-1].moments = moments.for_asset(rel, f, assets[-1].mtime_ns, assets[-1].duration, use_vision)
             publish_to_render(f, f"library/{rel}")
     INDEX.write_text(json.dumps([a.model_dump() for a in assets], indent=1))
     return assets
@@ -128,4 +135,7 @@ def compact_for_prompt(assets: list[Asset]) -> str:
         origin = f" (of: {a.origin})" if a.origin else ""
         shape = f" {a.shape}" if a.shape else ""
         lines.append(f"[{a.kind}] {a.path}{dur}{shape}{origin} tags: {', '.join(a.tags)}{desc}")
+        for n, m in enumerate(a.moments):  # long recordings: the planner picks a moment by its number
+            on_screen = f' | on screen: "{m.text}"' if m.text else ""
+            lines.append(f"    #{n} {moments.fmt_time(m.start)}-{moments.fmt_time(m.end)} {m.description}{on_screen}")
     return "\n".join(lines) or "(library is empty)"

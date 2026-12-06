@@ -13,10 +13,16 @@ from typing import Literal
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from . import briefs, claude, config, library, retention, review, sound
-from .edl import (EDL, BRoll, ColdOpen, Cover, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, PopUpPosition, Segment,
+from . import camera as camera_mod
+from .edl import (EDL, BRoll, Camera, ColdOpen, Cover, FlowEdge, FlowNode, Graphic, GraphicSpec, Music, PopUp, PopUpPosition, Segment,
                   SoundEffect, Word, Zoom)
 from .retention import MAX_ZOOM, MIN_ZOOM, snap_zoom  # noqa: F401  (re-exported)
 from .sources import logos
+
+
+class FocusPick(BaseModel):
+    at_word: int
+    text: str = Field(description="Text written on screen in the recording that the camera should be on")
 
 
 class BRollPick(BaseModel):
@@ -24,6 +30,15 @@ class BRollPick(BaseModel):
     from_word: int
     to_word: int
     mode: Literal["full", "split"]
+    moment: int | None = Field(
+        default=None, description="Long recordings only: the number (#n in the library list) of the moment "
+        "that shows what the speaker is saying; the clip starts there. Null for other clips")
+    src_start: float = Field(
+        default=0.0, description="Second of the clip to start playing from, when the brief names a time "
+        "(`file@m:ss`) in a long recording; else 0. Wins over `moment`")
+    focus: list[FocusPick] = Field(
+        default_factory=list, description="Screen recordings only, optional: put the camera on this on-screen text "
+        "while this word is said. The camera already follows the cursor and any word that is also written on screen")
 
 
 class PopUpPick(BaseModel):
@@ -134,6 +149,13 @@ list is your only description of what a clip shows; never use a clip for somethi
 - Each b-roll spans 1.5-5s of speech. "split" is a wide card above the speaker: only for landscape clips. Portrait \
 clips go "full" (or in a phone pop-up). Screenshots (broll/fetched/screenshot/) are always split and need ~3-4s \
 to be read.
+- A long recording plays from its start unless you choose where. Its moments are listed under it in the library \
+(`#n m:ss-m:ss what is happening | on screen: text`): set `moment` to the number of the one that shows what the \
+speaker is saying right then, and never pick a clip for something none of its moments show. When the brief names a \
+time in a clip (e.g. "`rec.mov@4:12`" = 4 minutes 12 seconds in), set `src_start` to that many seconds (252) instead.
+- Screen recordings get a camera that follows the cursor and zooms on text the speaker names. To pin it to a \
+specific thing, add `focus` entries: the word it should arrive on and the text written on screen (copy it from the \
+moment's "on screen" list). Skip `focus` when the cursor already shows where to look.
 - Cold open: a silent ~1s clip of the result, shown before the first word. Set `cold_open` ONLY when the brief names \
 one (e.g. "Cold open: `file.mov`") and that file is in the library; otherwise null. It is added before the \
 transcript, so it doesn't use any words and doesn't count towards overlay limits.
@@ -358,6 +380,39 @@ def graphic_from_pick(p: GraphicPick, words: list[Word], duration: float,
         return None
 
 
+def broll_src_start(wanted: float, asset, seconds: float) -> float:
+    """Where a b-roll video starts inside its file: 0 for stills, and never so late that the clip runs out.
+
+    A moment too close to the end of the file is pulled back so the b-roll still plays for its whole slot; a clip
+    shorter than the slot starts at 0 (nothing to skip into)."""
+    if asset.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) or wanted <= 0 or asset.duration <= 0:
+        return 0.0
+    return round(max(0.0, min(wanted, asset.duration - seconds)), 3)
+
+
+def broll_camera(asset, pick: BRollPick, words: list[Word], span: tuple[float, float], end: float, src_start: float,
+                 mode: str, size: tuple[int, int] | None) -> Camera | None:
+    """A pan-and-zoom camera for a b-roll clip that is a screen recording, else None.
+
+    Never fails the plan: the camera is an improvement over a still crop, so a problem is reported and skipped."""
+    if asset.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) or not asset.width or not asset.height:
+        return None
+    if mode == "split":
+        box = camera_mod.cfg()["split_aspect"]
+    else:
+        out = config.load()["output"]
+        box = (size[0] / size[1]) if size else out["width"] / out["height"]
+    lo, hi = sorted((pick.from_word, pick.to_word))
+    spoken = [(w.text, round(w.start - span[0], 2)) for w in words[lo:hi + 1] if w.start >= span[0] - 0.01]
+    hints = [(round(words[h.at_word].start - span[0], 2), h.text) for h in pick.focus if 0 <= h.at_word < len(words)]
+    try:
+        return camera_mod.camera_for(config.LIBRARY / asset.path, asset.width, asset.height, src_start,
+                                     end - span[0], box, spoken, hints)
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! no camera for {asset.path}: {e}")
+        return None
+
+
 def cold_open_from_pick(pick: ColdOpenPick | None, assets: dict, seconds: float, fps: int) -> ColdOpen | None:
     """None unless the clip is a usable library visual with at least half a second to show."""
     asset = assets.get(pick.asset) if pick else None
@@ -415,7 +470,13 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
             mode = "split" if "/fetched/screenshot/" in p.asset else p.mode  # full-frame crop cuts page text
             if landscape or assets[p.asset].shape == "portrait":  # landscape: b-roll fills the wide frame
                 mode = "full"  # the wide split card would crop a tall clip to a strip
-            broll.append(BRoll(asset=p.asset, start=span[0], end=min(span[1], duration), mode=mode))
+            end = min(span[1], duration)
+            wanted = p.src_start
+            if wanted <= 0 and p.moment is not None and 0 <= p.moment < len(assets[p.asset].moments):
+                wanted = assets[p.asset].moments[p.moment].start
+            src_start = broll_src_start(wanted, assets[p.asset], end - span[0])
+            cam = broll_camera(assets[p.asset], p, words, span, end, src_start, mode, size)
+            broll.append(BRoll(asset=p.asset, start=span[0], end=end, mode=mode, src_start=src_start, camera=cam))
     popups = []
     for p in sorted(d.popups, key=lambda p: p.from_word):
         span = _span(words, p.from_word, p.to_word)
