@@ -455,3 +455,16 @@ def test_a_behind_clip_in_the_edl_has_no_camera_unless_the_setting_allows_it(mon
                               broll=[planner.BRollPick(asset="broll/rec.mov", from_word=2, to_word=7, mode="behind")])
         edl = planner.to_edl("vid", "media/vid.mp4", [Segment(src_start=0, src_end=16.0)], ws, d, fmt="notebook-v3")
         assert edl.broll[0].mode == "behind" and (edl.broll[0].camera is not None) == expect_camera
+
+
+def test_a_clip_can_opt_out_of_the_camera(monkeypatch):
+    behind_follows_cursor(monkeypatch, True)
+    monkeypatch.setattr(planner.library, "load_index", lambda: ASSETS)
+    asked = []
+    monkeypatch.setattr(planner.camera_mod, "camera_for", lambda *a, **k: asked.append(1) or None)
+    for follow in (True, False):
+        d = planner.Decisions(hook="", emphasis=[], graphics=[], popups=[], sfx=[], music="",
+                              broll=[planner.BRollPick(asset="broll/rec.mov", from_word=2, to_word=7, mode="full",
+                                                       camera=follow)])
+        planner.to_edl("vid", "media/vid.mp4", [Segment(src_start=0, src_end=16.0)], words(), d, fmt="notebook-v3")
+    assert asked == [1]  # asked once: for the clip that didn't opt out

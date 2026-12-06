@@ -36,6 +36,9 @@ class BRollPick(BaseModel):
     src_start: float = Field(
         default=0.0, description="Second of the clip to start playing from, when the brief names a time "
         "(`file@m:ss`) in a long recording; else 0. Wins over `moment`")
+    camera: bool = Field(
+        default=True, description="false for animations and footage made to be seen whole (a handheld phone shot, a "
+        "motion graphic): no cursor-following camera, the clip plays as it is. Leave true for screen recordings")
     focus: list[FocusPick] = Field(
         default_factory=list, description="Screen recordings only, optional: put the camera on this on-screen text "
         "while this word is said. The camera already follows the cursor and any word that is also written on screen")
@@ -161,7 +164,8 @@ speaker is saying right then, and never pick a clip for something none of its mo
 time in a clip (e.g. "`rec.mov@4:12`" = 4 minutes 12 seconds in), set `src_start` to that many seconds (252) instead.
 - Screen recordings get a camera that follows the cursor and zooms on text the speaker names. To pin it to a \
 specific thing, add `focus` entries: the word it should arrive on and the text written on screen (copy it from the \
-moment's "on screen" list). Skip `focus` when the cursor already shows where to look.
+moment's "on screen" list). Skip `focus` when the cursor already shows where to look. Set `camera` false on anything that is not a screen \
+recording (animations, handheld phone footage of a laptop, scenery) so it is not panned or zoomed.
 - Cold open: a silent ~1s clip of the result, shown before the first word. Set `cold_open` ONLY when the brief names \
 one (e.g. "Cold open: `file.mov`") and that file is in the library; otherwise null. It is added before the \
 transcript, so it doesn't use any words and doesn't count towards overlay limits.
@@ -497,7 +501,7 @@ def to_edl(video_id: str, source_rel: str, segments: list[Segment], words: list[
             if wanted <= 0 and p.moment is not None and 0 <= p.moment < len(assets[p.asset].moments):
                 wanted = assets[p.asset].moments[p.moment].start
             src_start = broll_src_start(wanted, assets[p.asset], end - span[0])
-            cam = broll_camera(assets[p.asset], p, words, span, end, src_start, mode, size)
+            cam = broll_camera(assets[p.asset], p, words, span, end, src_start, mode, size) if p.camera else None
             broll.append(BRoll(asset=p.asset, start=span[0], end=end, mode=mode, src_start=src_start, camera=cam))
     popups = []
     for p in sorted(d.popups, key=lambda p: p.from_word):
